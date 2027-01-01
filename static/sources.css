@@ -1,0 +1,82 @@
+#sourcesBtn{position:relative}
+#sourcesBtn.scanning::after{content:"";position:absolute;top:-3px;right:-3px;width:8px;height:8px;border-radius:50%;background:var(--online);box-shadow:0 0 0 2px var(--surface)}
+#sources{width:min(94vw,810px);height:min(92dvh,725px);overflow:hidden}
+#sources[open]{display:flex;flex-direction:column}
+#sources .title{border:0;padding-bottom:0}
+#sourcePlan{padding:4px 9px;border-radius:7px;background:var(--soft);font-size:12px;color:var(--quiet)}
+#sourcePlan.enabled{background:var(--tint);color:var(--purple)}
+#sources nav{flex:none;align-items:center;padding:0 20px;margin-top:0;gap:20px}
+#sourceProgress{color:var(--purple)}
+.sourceLive{padding:10px 20px;background:var(--soft);font-size:13px;justify-content:space-between}
+.sourceLive div{min-width:0}
+#sourceLiveName{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#sourceStop{color:var(--danger);height:32px}
+#sourceForm,#sourceReports{padding:18px 20px;flex:1;min-height:0;overflow:auto;overscroll-behavior:contain}
+#sourceForm{display:block}
+#sourceForm fieldset{padding:0;border:0;margin:14px 0 0;min-width:0}
+.sourceSelector{display:flex;gap:3px;border-radius:10px;padding:4px;background:var(--soft)}
+.sourceSelector label{position:relative;flex:1;text-align:center;line-height:31px;border-radius:7px;cursor:pointer;color:var(--quiet)}
+.sourceSelector label:has(:checked){background:var(--surface);color:var(--purple);box-shadow:0 2px 6px var(--shadow-hover)}
+.sourceSelector label:has(:focus-visible){outline:2px solid var(--focus)}
+.sourceSelector input{position:absolute;opacity:0;pointer-events:none}
+#sourceForm select,#sourceForm input:not([type=checkbox],[type=radio]){width:100%;display:block;border:1px solid var(--line-strong);border-radius:8px;background:var(--field);color:var(--ink);font:inherit;font-weight:400;padding:0 10px;height:36px;margin-top:5px}
+#sourceForm small{display:block;line-height:1.6;margin-top:6px;font-weight:400}
+#sourceForm label small{display:inline}
+#sourceForm .check{cursor:pointer;display:flex;gap:8px;align-items:center;white-space:nowrap}
+#sourceFolder .row{flex-wrap:wrap;margin-top:9px}
+#sourceFolder small{margin:0}
+.sourceRanking,.sourceLimits,.sourceColumns{display:grid;gap:12px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.sourceRanking{grid-template-columns:1fr 1.3fr .8fr}
+.sourceColumns{grid-template-columns:1.2fr 1fr;border-top:1px solid var(--line);margin-top:16px;padding-top:16px;gap:22px}
+.sourceColumns section+section{border-left:1px solid var(--line);padding-left:22px}
+.sourceColumns h3{display:flex;align-items:center;gap:7px;font-size:14px;margin:0 0 12px}
+.sourceColumns h3 .icon{color:var(--purple)}
+.sourceColumns section>label{margin-top:12px}
+#sourceForm .sourceSimilarity,#sourceForm .sourceTime{display:grid;grid-template-columns:1fr 135px;align-items:center}
+#sourceForm .sourceSimilarity select,#sourceForm .sourceTime input{margin:0}
+#sourceForm .sourceTime input:disabled{opacity:.55}
+#sourceForm .sourceTime+.check,#sourceForm .sourceTime+small+.check{margin-top:17px;border-top:1px solid var(--line);padding-top:15px}
+#sourceDefaults{background:var(--soft);margin-top:10px;color:var(--quiet);font-size:12px;padding:9px 11px;border-radius:8px;overflow-wrap:anywhere}
+.sourceFooter{padding:13px 20px;border-top:1px solid var(--line);flex-wrap:wrap}
+#sourceReports details{margin-bottom:10px;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+#sourceReports summary{padding:12px 14px;cursor:pointer;font-size:13px}
+#sourceReports summary:hover,#sourceReports details[open] summary{background:var(--soft)}
+#sourceReports summary:focus-visible{outline:2px solid var(--focus);outline-offset:-3px}
+#sourceReports summary small{margin-left:6px}
+.sourceCounts{float:right;color:var(--purple);font-variant-numeric:tabular-nums}
+.sourceReport{padding:12px 14px;overflow-wrap:anywhere;font-size:13px}
+.sourceReport p:not(.error),.sourceEmpty{color:var(--quiet)}
+.sourceReport .error{margin-top:6px}
+.sourceReport ul{margin:10px 0 0;padding:0;list-style:none}
+.sourceReport li{padding:9px 0;display:flex;align-items:center;justify-content:space-between;gap:14px;border-top:1px solid var(--line)}
+.sourceReport li small{max-width:55%;text-align:right;flex-shrink:0}
+.sourceReport .accepted{color:var(--purple)}
+.sourceReport a:hover{text-decoration:underline}
+.sourceReport a .icon{display:inline-block;width:13px;height:13px;vertical-align:middle}
+.sourceEmpty{text-align:center;margin:60px auto}
+@media(max-width:650px){
+  #sources .title,#sources nav,#sourceForm,#sourceReports,.sourceFooter,.sourceLive{padding-inline:13px}
+  #sources nav{gap:11px}
+  #sources nav button{font-size:13px}
+  .sourceRanking{grid-template-columns:1fr 1fr}
+  .sourceRanking label:nth-child(2){order:1;grid-column:1 / -1}
+  .sourceColumns{grid-template-columns:minmax(0,1fr)}
+  .sourceColumns section+section{border-left:0;padding:0}
+  .sourceCounts{float:none;display:block;margin-top:4px}
+  .sourceFooter button{padding-inline:8px;font-size:12px}
+  .sourceFooter .spacer{display:none}
+  .sourceFooter{justify-content:flex-end}
+  #sourceReset{padding-inline:0;margin-right:auto}
+}
+@media(max-width:530px){
+  #sourcesBtn{padding:0;width:34px}
+  #sourcesBtn span{display:none}
+}
+@media(max-width:390px){
+  header{gap:3px;padding:0 7px}
+  #sourcesBtn{border:none;color:var(--quiet);width:28px}
+  .sourceFooter{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .sourceFooter:has(#sourceSave[hidden]){grid-template-columns:auto 1fr 1fr}
+  #sourceReset{margin:auto}
+  #sourceProgress{font-size:11px}
+}

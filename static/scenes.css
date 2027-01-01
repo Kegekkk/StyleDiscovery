@@ -1,0 +1,70 @@
+#scenes {width:min(94vw,1080px);height:min(89dvh,800px)}
+#scenes[open],#scSetup,#scHistory {display:flex;flex-direction:column}
+#scSetup,#scHistory {flex:1;min-height:0}
+#scenes .title {justify-content:space-between}
+.scSwitch {background:var(--soft);padding:3px;gap:3px;border-radius:11px}
+.scSwitch button {background:transparent;border:none;color:var(--quiet);height:30px}
+.scSwitch button[aria-pressed=true] {color:var(--purple);background:var(--surface);box-shadow:0 1px 4px var(--shadow-hover)}
+.scContext,.scFooter {padding:16px 20px}
+.scContext {border-bottom:1px solid var(--line)}
+.scContext strong,.scFooter strong {font-size:13px;font-weight:600}
+.scContext strong {display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.scContext select {max-width:44%;text-overflow:ellipsis;flex-shrink:1}
+.scContext>small,.scFooter small {display:block;margin-top:6px}
+#scAdd,#scProgress {margin-left:auto}
+#scHistory .scContext {flex-wrap:wrap}
+#scPresets {display:flex;flex-direction:column;flex:1;overflow:auto;padding:14px 20px;gap:10px;background:var(--paper)}
+.scRow {display:grid;grid-template-columns:auto 190px minmax(0,1fr) auto;align-items:center;gap:16px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.scRow:has(input[type=checkbox]:not(:checked)) {color:var(--quiet);border-style:dashed}
+.scRow:has(input[type=checkbox]:not(:checked)) :is(textarea,input) {color:var(--quiet);background:var(--paper)}
+.scRow label {font-size:12px}
+.scRow .check {display:flex;justify-content:center;min-height:32px}
+.scFields {display:grid;grid-template-columns:minmax(0,1fr);gap:7px}
+.scFields input,.scRow textarea {margin-top:4px}
+.scFields input[type=text],.scFields input[type=number] {height:33px;padding:5px 9px}
+.scRow textarea {min-height:95px;resize:vertical}
+.scFooter {border-top:1px solid var(--line)}
+.scFooter button {height:40px}
+#scGrid {overflow:auto;flex:1;padding:0 12px 16px}
+#scGrid table {border-spacing:0;table-layout:fixed;width:100%;min-width:calc(135px + var(--sc-columns) * 220px);text-align:center}
+#scGrid th,#scGrid td {padding:8px;background:var(--surface);border-bottom:1px solid var(--line)}
+#scGrid th {position:sticky;z-index:1;font-size:13px}
+#scGrid th>span {display:block;text-overflow:ellipsis;overflow:hidden;white-space:nowrap;margin:2px auto;max-width:205px}
+#scGrid th small {font-weight:400}
+#scGrid thead th {top:0;min-width:220px}
+#scGrid tr th:first-child {left:0;width:135px;min-width:135px;border-right:1px solid var(--line)}
+#scGrid tr th:first-child span {max-width:116px;font-size:12px;font-weight:500}
+#scGrid thead th:first-child {z-index:2}
+#scGrid a {display:block;cursor:zoom-in;background:var(--well);border-radius:9px;overflow:hidden}
+#scGrid a img {display:block;object-fit:contain;width:100%;aspect-ratio:1216/832;max-height:260px}
+#scGrid th img {height:85px}
+.scStatus {display:block;font-size:13px;color:var(--quiet);background:var(--paper);padding:44px 0;border-radius:9px}
+.scStatus.failed {color:var(--danger)}
+.scStatus.running {color:var(--purple);background:var(--tint)}
+.scEmpty {text-align:center;color:var(--quiet);padding-top:20dvh}
+@media(max-width:730px){
+  #scenes .title,.scContext,#scPresets,.scFooter {padding:10px 12px}
+  #scenes .title h2 {font-size:14px}
+  #scenes .title h2 svg {display:none}
+  .scSwitch button {padding:0 8px;font-size:12px}
+  .scContext .row,.scFooter {flex-wrap:wrap}
+  .scContext select {max-width:100%}
+  .scContext strong {order:3;width:100%}
+  .scFooter>div {width:100%}
+  .scRow {padding:8px;gap:5px 8px;grid-template-columns:20px minmax(0,1fr) 30px}
+  .scRow .iconBtn {width:30px;grid-column:3;grid-row:1}
+  .scFields {grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .scRow>label:not(.check) {grid-column:1/-1}
+  #scGrid {padding:0 5px 12px}
+  #scGrid table {min-width:calc(95px + var(--sc-columns) * 185px)}
+  #scGrid th,#scGrid td {padding:5px}
+  #scGrid tr th:first-child {width:95px;min-width:95px}
+  #scGrid tr th:first-child span {max-width:84px}
+  #scGrid thead th {min-width:185px}
+  #scGrid th>span {max-width:174px}
+}
+@media(max-width:370px){
+  #scenes .title {gap:4px;padding-inline:8px}
+  #scenes .iconBtn {width:26px}
+  .scSwitch button {padding:0 5px}
+}

@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40">
+  <title>Style Discovery</title>
+  <rect width="40" height="40" rx="12" fill="#6255dc"/>
+  <path d="m7 24 13 7 13-7M7 19l13 7 13-7" stroke="#c7c1ff" stroke-width="2.3" fill="none" stroke-linecap="round"/>
+  <path d="M7 14 20 7l13 7-13 7z" fill="white"/>
+</svg>

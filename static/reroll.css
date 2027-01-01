@@ -1,0 +1,32 @@
+.generateActions{display:flex;align-items:center;gap:8px}
+.generateActions .large{padding-inline:8px;min-width:0}
+.generateActions .primary{flex:1}
+.generateActions .tint{width:auto;padding-inline:15px}
+#rerollDialog{width:min(94vw,456px)}
+#rerollDialog .title h2 .icon{color:var(--purple)}
+.rollBody{padding:18px 22px 22px;display:grid;grid-template-columns:minmax(0,1fr);gap:17px;font-size:13px}
+#rerollContext{color:var(--quiet);overflow-wrap:anywhere}
+.rollBody label{font-weight:600;margin-bottom:7px;display:block}
+.rollChoices,.rollCounts{display:grid;gap:6px}
+.rollChoices{grid-template-columns:1fr 1fr;border-radius:11px;padding:4px;background:var(--soft)}
+.rollChoices button{padding:0 5px;border:0;background:transparent;color:var(--quiet)}
+.rollChoices button[aria-pressed=true]{color:var(--purple);background:var(--surface);box-shadow:0 1px 5px var(--shadow);font-weight:600}
+.rollCounts{grid-template-columns:repeat(4,1fr) minmax(72px,1.65fr)}
+.rollCounts button{padding:0}
+.rollCounts button[aria-pressed=true]{border-color:var(--focus)}
+#rollCount{text-align:center}
+#rollHint,#rollSeedHint,#rollNotice{font-size:12px;line-height:1.65;overflow-wrap:anywhere;color:var(--quiet)}
+#rollHint{margin-top:-10px}
+#rollSeeds{flex:1;min-width:135px;padding-inline:8px}
+#rollStart{flex:1.25}
+#rollSeedHint{display:block;margin-top:6px}
+.rollSummary{background:var(--tint);padding:13px 14px;border-radius:10px;font-variant-numeric:tabular-nums}
+#rollTotal{color:var(--purple);font-size:16px}
+#rollNotice:not(:empty){margin-top:4px}
+#rollNotice.error{color:var(--danger)}
+@media(max-width:440px){
+  .rollBody{padding:14px;gap:15px}
+  .rollChoices button{font-size:12px}
+  .generateActions .tint{padding-inline:10px}
+  #rollSeeds:has(+input:not([hidden])){flex:none}
+}

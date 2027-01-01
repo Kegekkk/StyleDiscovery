@@ -1,0 +1,55 @@
+.coverTag{position:absolute;top:9px;left:36px;border-radius:5px;background:var(--accent);color:var(--on-accent);padding:2px 7px;font-size:11px;font-weight:600}
+#history .coverTag{top:2px;left:2px;font-size:10px;padding:0 4px}
+.pixivLink,#scGrid a.pixivLink{display:inline-flex;align-items:center;cursor:pointer;font-size:12px;line-height:26px;padding:0 4px;background:transparent;flex-shrink:0}
+.pixivLink .icon{width:14px;height:14px}
+.pixivLink:hover,#origin:hover{text-decoration:underline}
+.danger{color:var(--danger);border-color:transparent;background:var(--like-bg);padding:0 10px}
+button.danger:enabled:hover{color:var(--danger);border-color:currentColor;background:var(--like-bg)}
+#confirmDelete{padding:24px;overflow-wrap:anywhere}
+#deleteText{margin:14px 0 22px;color:var(--quiet);line-height:1.8}
+#confirmRemoval{background:#b42e48;color:white}
+#confirmRemoval:hover{background:#96273c;color:white}
+#lightbox{width:min(96vw,2100px);max-width:96vw;height:95dvh;max-height:95dvh}
+#lightbox[open]{display:grid;grid-template-rows:auto minmax(0,1fr)}
+#lightboxTitle{display:block;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#fullView{overflow:auto;background:var(--well);display:flex;cursor:zoom-in}
+#fullView img{margin:auto;object-fit:contain;width:100%;height:100%;display:block;flex:none}
+#fullView.actual{cursor:zoom-out}
+#fullView.actual img{width:auto;height:auto}
+@media(max-width:1200px){
+  #detail.comparing #detailBody{display:block;height:auto}
+  #detail.comparing #viewer{height:calc(92dvh - 64px)}
+  #detail.comparing aside{border:0;border-top:1px solid var(--line)}
+  #tools .rate span{display:none}
+}
+@media(max-width:580px){
+  #detail.comparing #viewer{height:clamp(285px,85vw,58dvh)}
+  #detail.comparing #stage span{left:4px;right:auto;max-width:calc(100% - 8px)}
+  #tools{gap:5px;padding:9px 6px}
+  #tools .rate{padding:0 4px}
+  #tools #compareCharacter{padding:0}
+  #tools #compare{gap:4px;padding:0 6px}
+  #cards.compact .caption small{display:none}
+  #cards.compact .caption button{width:25px}
+  #cards.compact .styleTitle{padding:0 4px 0 9px}
+  .caption .pixivLink{margin-right:auto}
+  #detail .title{gap:3px}
+  #detail .title button{width:30px}
+}
+@media(prefers-reduced-motion:no-preference){
+  @keyframes reveal{from{opacity:0;translate:0 6px}to{opacity:1;translate:0 0}}
+  @keyframes fade{from{opacity:0}to{opacity:1}}
+  @keyframes underline{from{scale:.45 1}to{scale:1}}
+  main,dialog[open],#feedback:not([hidden]),#upload:not([hidden]){animation:reveal .18s ease-out}
+  dialog[open]::backdrop,#stage img,#fullView img{animation:fade .16s ease-out}
+  nav button[aria-pressed=true]:after{animation:underline .19s ease-out}
+  #detail{transition:width .26s cubic-bezier(.2,.75,.24,1)}
+  article,.characterCard{transition:box-shadow .18s,border-color .18s,translate .18s}
+  .charPreview img,.preview img{transition:scale .24s ease-out}
+  button{transition:background-color .15s,color .15s,border-color .15s,scale .13s}
+  button:enabled:active:not(.picture,.preview,.charPreview){scale:.97}
+  @media(hover:hover){
+    article:hover,.characterCard:hover{box-shadow:0 6px 18px var(--shadow-hover);translate:0 -2px}
+    .charPreview:hover img,.preview:hover img{scale:1.018}
+  }
+}

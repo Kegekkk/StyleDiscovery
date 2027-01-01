@@ -1,0 +1,437 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <script src="/static/theme.js"></script>
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Style Discovery · 画风选片台 v1.2.0</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/static/style.css">
+  <link rel="stylesheet" href="/static/characters.css">
+  <link rel="stylesheet" href="/static/sources.css">
+  <link rel="stylesheet" href="/static/scenes.css">
+  <link rel="stylesheet" href="/static/interactions.css">
+  <link rel="stylesheet" href="/static/workspace.css">
+  <link rel="stylesheet" href="/static/prompts.css">
+  <link rel="stylesheet" href="/static/reroll.css">
+  <script defer src="/static/prompts.js"></script>
+  <script defer src="/static/role-selection.js"></script>
+  <script defer src="/static/characters.js"></script>
+  <script defer src="/static/app.js"></script>
+  <script defer src="/static/reroll.js"></script>
+  <script defer src="/static/queue.js"></script>
+  <script defer src="/static/workspace.js"></script>
+  <script defer src="/static/discovery.js"></script>
+  <script defer src="/static/sources.js"></script>
+  <script defer src="/static/scenes.js"></script>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <svg viewBox="0 0 40 40" width="36" height="36" aria-hidden="true">
+      <rect width="40" height="40" rx="12" fill="#6255dc"/>
+      <path d="m7 24 13 7 13-7M7 19l13 7 13-7" stroke="#c7c1ff" stroke-width="2.3" fill="none" stroke-linecap="round"/>
+      <path d="M7 14 20 7l13 7-13 7z" fill="white"/>
+    </svg>
+    Style Discovery
+  </div>
+  <div id="workspaces" role="navigation" aria-label="切换画风库">
+    <a href="/" id="animaLib">Anima <small>v3</small></a>
+    <a href="/moss/" id="mossLib">Moss <small>v4</small></a>
+  </div>
+  <div class="spacer"></div>
+  <a id="connection" target="_blank" rel="noopener"><i></i><span>ComfyUI</span><b>连接中</b><span data-icon="external"></span></a>
+  <button id="themeBtn" class="iconBtn" type="button" aria-label="切换主题"></button>
+  <button id="sourcesBtn" type="button">素材采集</button>
+  <button id="queueBtn"><span data-icon="queue"></span>队列 <b id="qCount">0</b></button>
+  <button id="helpBtn" class="iconBtn" title="快捷键 (?)" aria-label="快捷键"><span data-icon="keyboard"></span></button>
+</header>
+<main id="stylesPage">
+  <section id="library">
+    <div class="row heading">
+      <h1>画风库</h1>
+      <button id="charactersBtn"><span data-icon="person"></span>角色库</button>
+      <span class="spacer"></span>
+      <button id="jump" title="生成设置" aria-label="生成设置"><span data-icon="tune"></span></button>
+      <div id="importBtns" class="row" hidden>
+        <button data-pick="folder" title="导入文件夹" aria-label="导入文件夹"><span data-icon="folder"></span><span class="wide">导入文件夹</span></button>
+        <button class="tint" data-pick="files" title="导入画风参考图" aria-label="导入画风"><span data-icon="plus"></span><span class="styleImport">导入画风</span></button>
+      </div>
+    </div>
+    <nav id="tabs" aria-label="筛选画风"></nav>
+    <p id="ratingHint" hidden>
+      <span>每张画风只能选一种评价。喜欢和收藏会互相替换，再点当前评价可恢复待选。</span>
+      <button id="onlyDone" aria-pressed="false" aria-controls="cards"></button>
+    </p>
+    <section class="row bar" id="filters" hidden>
+      <label class="check"><input type="checkbox" id="selectAll">全选可用画风</label>
+      <button class="textBtn" id="clear" hidden>清空已选</button>
+      <button id="deleteStyles" class="danger" hidden>删除已选</button>
+      <button class="textBtn" id="copyStyles" hidden></button>
+      <button class="tint" id="blend" hidden>融合画风</button>
+      <span class="spacer"></span>
+      <button id="recommend" aria-pressed="false"><span data-icon="spark"></span>偏好推荐</button>
+      <button id="scenesBtn" class="tint" aria-haspopup="dialog">多场景复测</button>
+      <select id="status" aria-label="生成状态">
+        <option value="">全部状态</option>
+        <option value="new">未生成</option>
+        <option value="busy">队列中</option>
+        <option value="done">已出图</option>
+        <option value="failed">失败</option>
+      </select>
+      <button id="view" class="iconBtn" title="切换缩略图大小" aria-label="切换缩略图大小"><span data-icon="grid"></span></button>
+    </section>
+    <section class="row" id="rankingBar" hidden>
+      <div><strong id="rankTitle"></strong><small id="rankInfo"></small></div>
+      <span class="spacer"></span>
+      <input id="drawCount" type="number" value="50" min="1" max="500" aria-label="推荐选取张数">
+      <button id="pickRank" class="tint">按比例勾选</button>
+      <button id="endRank" class="textBtn">退出排序</button>
+    </section>
+    <section id="drop" hidden>
+      <svg width="244" viewBox="0 0 244 160" aria-hidden="true">
+        <defs>
+          <linearGradient id="sky" x1="0" y1="0" x2=".15" y2="1">
+            <stop stop-color="#8871e3"/><stop offset=".51" stop-color="#dfc4f8"/><stop offset=".81" stop-color="#ffe0cf"/>
+          </linearGradient>
+          <linearGradient id="dusk" x1="0" y1="0" x2="0" y2="1">
+            <stop stop-color="#ffa68b"/><stop offset=".7" stop-color="#ffe5b6"/>
+          </linearGradient>
+          <clipPath id="frame"><rect x="5" y="5" width="88" height="105" rx="7"/></clipPath>
+        </defs>
+        <g transform="translate(21 52) rotate(-14) scale(.89)">
+          <rect width="98" height="118" rx="10" fill="white"/>
+          <g clip-path="url(#frame)">
+            <rect width="98" height="118" fill="url(#dusk)"/>
+            <circle cx="28" cy="46" r="12" fill="#fff3cd"/>
+            <path d="M0 86 42 57 82 68 98 30V120H0" fill="#fa998a"/>
+            <path d="M0 65 80 99l18-26v47H0" fill="#e67e8c"/>
+          </g>
+        </g>
+        <g transform="translate(139 29) rotate(14) scale(.89)">
+          <rect width="98" height="118" rx="10" fill="white"/>
+          <g clip-path="url(#frame)">
+            <rect width="98" height="118" fill="#a8dfde"/>
+            <circle cx="73" cy="34" r="10" fill="#fafde0"/>
+            <path d="M0 63 40 36l41 34 15-4V120H0" fill="#7dbebd"/>
+            <path d="M0 101 89 56l9 4v60H0" fill="#4c9e9e"/>
+            <path d="M0 81 98 105v15H0" fill="#39878d"/>
+          </g>
+        </g>
+        <g transform="translate(67 12) scale(1.12)">
+          <rect width="98" height="118" rx="10" fill="white"/>
+          <g clip-path="url(#frame)">
+            <rect width="98" height="118" fill="url(#sky)"/>
+            <circle cx="52" cy="56" r="16" fill="#fff7e1"/>
+            <path d="M0 71 23 55l23 16L68 59l37 14v15H0" fill="#aa94e2"/>
+            <path d="M0 60 45 78l21-4 34-14v23H0" fill="#806fc7"/>
+            <path d="M0 84h98v32H0" fill="#aa9bed"/>
+            <path d="M47 86h12m-15 4h18m-14 5h10m-6 5h8" stroke="#f9dfed" stroke-width="2" stroke-linecap="round"/>
+            <path d="M0 66 34 89 17 92l14 6 12 18H0m98-33L76 96l7 3-16 17h31" fill="#534994"/>
+            <path d="m15 82 6-22 6 22h-4l6 8H14m60 11 6-22 7 22" fill="#534994"/>
+          </g>
+        </g>
+        <path d="M43 4q1 10 10 11-9 1-10 11-1-10-10-11 9-1 10-11m188 86q1 8 8 9-7 1-8 9-1-8-8-9 7-1 8-9" fill="#a798ea"/>
+        <circle cx="196" cy="20" r="3" fill="#ffc19b"/>
+      </svg>
+      <h2>拖入画风参考图，探索新画风</h2>
+      <p>每张图使用相同的提示词和种子，可选用单人多图或多人参考。</p>
+      <div class="row">
+        <button class="primary" data-pick="files"><span data-icon="plus"></span>导入画风</button>
+        <button data-pick="folder"><span data-icon="folder"></span>导入文件夹</button>
+      </div>
+      <small>PNG、JPG、WebP · 单张最多 32 MB</small>
+    </section>
+    <section id="noMatch" hidden>没有符合条件的画风<button class="textBtn" id="resetFilters">显示全部</button></section>
+    <section id="cards" aria-label="画风列表"></section>
+  </section>
+  <aside id="panel">
+    <div class="row">
+      <h2><span data-icon="tune"></span>生成设置</h2>
+      <button id="back" class="textBtn">回到画风库</button>
+      <span class="spacer"></span>
+      <button id="save" class="textBtn" title="保存当前角色、种子、强度和对应人数的提示词">存为默认</button>
+    </div>
+    <div id="modelInfo"><span data-icon="layers"></span><span id="model"></span></div>
+    <form id="defaults"></form>
+    <div class="actions">
+      <div class="row"><strong id="scope" aria-live="polite">请先勾选画风</strong><span class="spacer"></span><button class="textBtn" id="reset">恢复默认</button></div>
+      <div id="batchScope"><span id="batchNote"></span><button id="pickNew" class="textBtn" hidden>勾选未生成</button></div>
+      <div class="generateActions">
+        <button class="primary large" id="generate" aria-describedby="scope batchNote" disabled><span data-icon="spark"></span><span>批量生成</span></button>
+        <button class="tint large" id="batchReroll" aria-haspopup="dialog" title="勾选画风后，按成图参数或生成设置换种子重抽" disabled>批量重抽</button>
+      </div>
+    </div>
+  </aside>
+</main>
+<input hidden id="files" type="file" accept="image/png,image/jpeg,image/webp" multiple>
+<input hidden id="folder" type="file" webkitdirectory multiple>
+<div id="drag" hidden>松开以导入参考图</div>
+<div id="feedback" role="status" hidden></div>
+<div id="upload" role="status" hidden></div>
+<dialog id="detail">
+  <div class="row title">
+    <h2 id="dName"></h2>
+    <button class="iconBtn" id="editStyle" title="修改画风名称" aria-label="修改画风名称"><span data-icon="edit"></span></button>
+    <a id="origin" hidden target="_blank" rel="noopener noreferrer"></a>
+    <button id="similar" class="textBtn">找相似</button>
+    <button class="iconBtn" id="previous" title="上一张 (←)" aria-label="上一张"><span data-icon="left"></span></button>
+    <button class="iconBtn" id="next" title="下一张 (→)" aria-label="下一张"><span data-icon="right"></span></button>
+    <button class="iconBtn" data-close title="关闭 (Esc)" aria-label="关闭"><span data-icon="close"></span></button>
+  </div>
+  <div id="detailBody">
+    <section id="viewer">
+      <div id="stage"></div>
+      <div class="row" id="tools">
+        <button id="compare"><span data-icon="compare"></span><span>对照原图</span></button>
+        <button id="compareCharacter" hidden aria-label="查看角色原图"><img alt=""><span>角色原图</span></button>
+        <span class="spacer"></span>
+        <div class="row" id="rates"></div>
+        <button id="deleteStyle" class="danger" hidden>删除</button>
+      </div>
+    </section>
+    <aside>
+      <div class="row"><h2>生成记录</h2><span class="spacer"></span><button class="textBtn" id="cover" hidden>设为封面</button><button class="textBtn" id="workflow" aria-haspopup="dialog" hidden>导出工作流</button></div>
+      <div id="history"><div id="historyNotice"></div><div class="row" hidden></div></div>
+      <details id="blendSources" hidden>
+        <summary>融合来源</summary>
+        <div id="sourceLayers"></div>
+        <button class="textBtn" id="repeatBlend">用原配方再次融合</button>
+      </details>
+      <div class="row"><h2>重抽参数</h2><span class="spacer"></span><button class="textBtn" id="sceneOne">多场景复测</button><button class="textBtn" id="reuse">载入默认</button></div>
+      <section id="blendEditor" hidden>
+        <div class="row"><h2>画风融合</h2><span class="spacer"></span><button id="noBlend" class="textBtn">取消融合</button></div>
+        <input id="blendName" type="text" maxlength="80" placeholder="新画风名称（留空自动命名）" aria-label="新画风名称">
+        <small id="blendHint"></small><small id="blendCount" role="status"></small><div id="layers"></div>
+      </section>
+      <form id="redraw"></form>
+      <div class="generateActions" id="redrawActions">
+        <button class="primary large" id="reroll"><span data-icon="refresh"></span><span>重抽</span></button>
+        <button class="tint large" id="detailReroll" aria-haspopup="dialog" title="沿用当前重抽参数，更换种子生成多张">批量重抽</button>
+      </div>
+    </aside>
+  </div>
+</dialog>
+<main id="characters" hidden aria-labelledby="charactersTitle">
+  <div class="row heading">
+    <h1 id="charactersTitle">角色库</h1>
+    <button id="returnStyles"><span data-icon="left"></span><span>画风库</span></button>
+    <span class="spacer"></span>
+    <button class="tint" data-pick="characterFiles" title="每张图新建一位角色"><span data-icon="plus"></span>导入新角色</button>
+    <input hidden id="characterFiles" type="file" accept="image/png,image/jpeg,image/webp" multiple>
+  </div>
+  <p class="sharedRoles">Anima 和 Moss 共用角色库。导入时每张图新建一个角色，给同一角色补图请打开角色详情。</p>
+  <section id="casting" aria-label="角色参考设置">
+    <div class="row castTop">
+      <div class="row castModes" role="group" aria-label="参考模式">
+        <button id="modeOne" aria-pressed="true">单角色</button><button id="modeMany" aria-pressed="false">多角色</button>
+      </div>
+      <small id="castLimit"></small><span class="spacer"></span>
+      <button class="textBtn" id="noCharacter">仅用画风</button>
+      <button class="primary" id="useCast" disabled>应用选择</button>
+    </div>
+    <div id="castList"></div>
+    <p id="castHint" role="status"></p>
+  </section>
+  <nav id="characterTabs" aria-label="筛选角色">
+    <button data-archived="false">可用角色<b></b></button>
+    <button data-archived="true">已归档<b></b></button>
+  </nav>
+  <div class="row charFilter">
+    <input type="search" id="characterSearch" aria-label="搜索角色" placeholder="搜索角色名称" autocomplete="off">
+    <small id="charGuide"></small><span class="spacer"></span>
+  </div>
+  <div id="characterList" aria-label="角色列表"></div>
+</main>
+<dialog id="profile" aria-labelledby="profileTitle">
+  <div class="row title">
+    <h2 id="profileTitle">角色详情</h2><span id="profileSource"></span><span class="spacer"></span>
+    <button class="iconBtn" data-close aria-label="关闭角色详情"><span data-icon="close"></span></button>
+  </div>
+  <button id="characterFull" title="查看原图"><img id="portrait" alt="角色原图"></button>
+  <section id="portraitPanel">
+    <div class="row"><strong id="portraitCount"></strong><span class="spacer"></span>
+      <button class="textBtn" id="removePortrait" hidden>移除这张</button>
+      <button class="tint" id="attachPortrait" data-pick="portraitFiles">添加参考图</button>
+      <input type="file" id="portraitFiles" accept="image/png,image/jpeg,image/webp" multiple hidden>
+    </div>
+    <div id="portraitStrip"></div>
+  </section>
+  <form id="renameCharacter">
+    <label for="characterName">角色名称</label>
+    <div class="row"><input id="characterName" type="text" required maxlength="80" autocomplete="off">
+      <button type="submit">保存名称</button></div>
+    <div class="row">
+      <button type="button" class="textBtn" id="archiveCharacter">归档角色</button>
+      <button type="button" class="danger" id="deleteCharacter" hidden>删除角色</button><span class="spacer"></span>
+      <button type="button" class="primary" id="selectCharacter">使用此角色</button>
+    </div>
+  </form>
+</dialog>
+<dialog id="lightbox" aria-labelledby="lightboxTitle">
+  <div class="row title">
+    <h2 id="lightboxTitle"></h2><span class="spacer"></span>
+    <button id="imageBack" class="iconBtn" aria-label="上一张角色图" hidden><span data-icon="left"></span></button>
+    <button id="imageNext" class="iconBtn" aria-label="下一张角色图" hidden><span data-icon="right"></span></button>
+    <button id="zoom">实际大小</button>
+    <button class="iconBtn" data-close aria-label="关闭大图"><span data-icon="close"></span></button>
+  </div>
+  <div id="fullView"><img alt=""></div>
+</dialog>
+<dialog id="confirmDelete" aria-labelledby="deleteTitle" aria-describedby="deleteText">
+  <h2 id="deleteTitle"></h2>
+  <p id="deleteText"></p>
+  <div class="row"><span class="spacer"></span><button data-close autofocus>取消</button><button id="confirmRemoval" class="danger">永久删除</button></div>
+</dialog>
+<dialog id="batchConfirm" aria-labelledby="batchTitle">
+  <h2 id="batchTitle">确认批量生成</h2>
+  <p id="batchText"></p>
+  <div class="row"><span class="spacer"></span><button data-close autofocus>返回检查</button><button class="primary" id="confirmBatch">确认加入队列</button></div>
+</dialog>
+<dialog id="rerollDialog" aria-labelledby="rerollTitle" aria-describedby="rerollContext">
+  <div class="row title">
+    <h2 id="rerollTitle"><span data-icon="refresh"></span>批量重抽</h2>
+    <span class="spacer"></span>
+    <button class="iconBtn" data-close aria-label="关闭" autofocus><span data-icon="close"></span></button>
+  </div>
+  <div class="rollBody">
+    <p id="rerollContext"></p>
+    <div id="rollSource">
+      <div class="rollChoices">
+        <button data-mode="history">沿用各自成图</button>
+        <button data-mode="common">统一使用生成设置</button>
+      </div>
+    </div>
+    <p id="rollHint"></p>
+    <div>
+      <label for="rollCount">每个画风重抽张数</label>
+      <div class="rollCounts">
+        <button data-n="1">1</button><button data-n="2">2</button><button data-n="4">4</button><button data-n="8">8</button>
+        <input id="rollCount" type="number" min="1" max="500" step="1" required>
+      </div>
+    </div>
+    <div>
+      <label for="rollSeeds">种子方式</label>
+      <div class="row">
+        <select id="rollSeeds"><option value="random">每轮随机</option><option value="start">从指定种子递增</option></select>
+        <input type="number" id="rollStart" aria-label="起始种子" placeholder="起始种子" min="0" max="9007199254740991" step="1" required hidden>
+      </div>
+      <small id="rollSeedHint"></small>
+    </div>
+    <div class="rollSummary" aria-live="polite">
+      <div class="row"><span id="rollBreakdown"></span><span class="spacer"></span><strong id="rollTotal"></strong></div>
+      <p id="rollNotice"></p>
+    </div>
+    <div class="row"><span class="spacer"></span><button data-close>取消</button><button class="primary" id="rollSubmit">确认加入队列</button></div>
+  </div>
+</dialog>
+<dialog id="queue">
+  <div class="row title"><h2>生成队列</h2><span class="spacer"></span><button id="pause"></button><button class="iconBtn" data-close aria-label="关闭"><span data-icon="close"></span></button></div>
+  <div class="queueBody">
+    <div class="row queueHeading"><p id="qSummary"></p><button id="lastResult" class="textBtn" hidden>最新结果 ↗</button></div>
+    <section id="qLive" hidden>
+      <div class="row"><strong id="qStage"></strong><span class="spacer"></span><small id="qTime"></small></div>
+      <progress id="qProgress" aria-label="采样进度"></progress>
+      <small id="qEstimate"></small>
+    </section>
+    <div id="jobs"></div>
+    <section id="qHistory" hidden>
+      <h3>最近任务</h3>
+      <div id="recentJobs"></div>
+      <button class="textBtn" id="moreJobs" hidden>显示更多</button>
+    </section>
+  </div>
+</dialog>
+<dialog id="help">
+  <div class="row title"><h2>快捷键</h2><span class="spacer"></span><button class="iconBtn" data-close aria-label="关闭"><span data-icon="close"></span></button></div>
+  <p>打开画风详情后使用，编辑文字时快捷键会暂停。淘汰、待选、喜欢和收藏四选一，再按相同评价可恢复待选。</p>
+  <div id="keyList"></div>
+</dialog>
+<dialog id="errors">
+  <div class="row title"><h2>导入结果</h2><span class="spacer"></span><button class="iconBtn" data-close aria-label="关闭"><span data-icon="close"></span></button></div>
+  <pre id="report"></pre>
+</dialog>
+<dialog id="sources"></dialog>
+<dialog id="scenes"></dialog>
+<dialog id="exportDialog" aria-labelledby="exportTitle">
+  <div class="row title">
+    <h2 id="exportTitle">导出工作流</h2><span class="spacer"></span>
+    <small id="exportLabel"></small>
+    <button class="iconBtn" data-close aria-label="关闭导出"><span data-icon="close"></span></button>
+  </div>
+  <div id="exportBody">
+    <div class="row exportModes">
+      <button id="exportPlain" aria-pressed="true">API JSON</button>
+      <button id="exportUi" aria-pressed="false">ComfyUI 画布</button>
+      <button id="exportCustom" aria-pressed="false">占位符模板</button>
+    </div>
+    <p id="exportHint"></p>
+    <section id="placeholderEditor" hidden>
+      <div class="row">
+        <label for="tokenFormat">占位符格式</label>
+        <select id="tokenFormat">
+          <option value="raw">原样写入</option>
+          <option value="braces">{{名称}}</option>
+          <option value="dollar">${名称}</option>
+          <option value="percent">%名称%</option>
+        </select>
+        <span class="spacer"></span><button class="textBtn" id="resetTokens">恢复预设</button>
+      </div>
+      <div id="exportFields"></div>
+    </section>
+    <details id="exportPreview"><summary>预览 JSON</summary><pre></pre></details>
+  </div>
+  <div class="row exportFooter">
+    <small id="exportCount"></small><span class="spacer"></span>
+    <button id="sendComfy" hidden>发送到 ComfyUI</button>
+    <button id="copyJson">复制 JSON</button>
+    <button class="primary" id="downloadJson">下载 JSON</button>
+  </div>
+</dialog>
+<dialog id="styleNameDialog" aria-labelledby="renameTitle">
+  <div class="row title">
+    <h2 id="renameTitle">修改画风名称</h2><span class="spacer"></span>
+    <button class="iconBtn" data-close aria-label="关闭改名"><span data-icon="close"></span></button>
+  </div>
+  <form id="renameStyle">
+    <label for="styleName">自定义名称</label>
+    <input type="text" id="styleName" maxlength="80" autofocus autocomplete="off" placeholder="留空使用自动名称">
+    <dl>
+      <dt>自动名称</dt><dd id="autoName"></dd>
+      <dt>原始名称</dt><dd id="sourceName"></dd>
+    </dl>
+    <div class="row">
+      <button type="button" class="textBtn" id="resetStyleName">恢复自动名称</button>
+      <span class="spacer"></span>
+      <button type="button" data-close>取消</button>
+      <button class="primary" id="saveStyleName">保存名称</button>
+    </div>
+  </form>
+</dialog>
+<dialog id="promptDialog" aria-labelledby="promptTitle">
+  <div class="row title">
+    <h2 id="promptTitle">默认提示词</h2>
+    <span class="spacer"></span>
+    <button class="iconBtn" data-close aria-label="关闭默认提示词"><span data-icon="close"></span></button>
+  </div>
+  <form id="promptEditor">
+    <div>
+      <div class="row" id="promptTabs" role="group" aria-label="按角色人数编辑"></div>
+      <p id="promptGuide"></p>
+    </div>
+    <label>正向提示词<textarea name="positive" rows="6" maxlength="20000" spellcheck="false" required></textarea></label>
+    <label>负向提示词<textarea name="negative" rows="3" maxlength="20000" spellcheck="false" placeholder="可留空"></textarea></label>
+    <div class="row promptTools">
+      <button type="button" class="textBtn" id="promptBuiltin">载入推荐词</button>
+      <button type="button" class="textBtn" id="promptCopy">带入当前输入</button>
+      <span class="spacer"></span>
+      <button type="button" class="textBtn" id="promptRestore">撤销修改</button>
+    </div>
+    <div class="row promptFooter">
+      <small id="promptStatus" role="status"></small>
+      <button type="submit" class="primary" id="promptSave">保存本组</button>
+    </div>
+  </form>
+</dialog>
+</body>
+</html>

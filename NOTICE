@@ -1,0 +1,15 @@
+Style Discovery
+Licensed under the Apache License, Version 2.0.
+
+The Anima API template (workflow.json) adapts the SnapRef v3
+snapref_v3_two_characters_mix example by ArcAnima / 0ppxnhximxr.
+https://huggingface.co/0ppxnhximxr/snapref-v3
+Changes include API graph bindings, the FP8 adapter, single-style defaults,
+custom prompts and sampler settings, dynamic references and preview output.
+
+The Moss API template (workflow.moss.json) uses the SnapRef Moss v4 node
+interface, with local model paths, Skip Layer Guidance and dynamic roles.
+https://github.com/ArcAnima/SnapRef
+
+No upstream node implementation, model weights or original example images
+are included. See THIRD_PARTY.md for separate terms and credits.

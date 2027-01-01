@@ -1,0 +1,20 @@
+{
+  "1": {"class_type": "UNETLoader", "inputs": {"unet_name": "anima-base-v1.0.safetensors", "weight_dtype": "default"}},
+  "2": {"class_type": "CLIPLoader", "inputs": {"clip_name": "qwen_3_06b_base.safetensors", "type": "stable_diffusion", "device": "default"}},
+  "3": {"class_type": "VAELoader", "inputs": {"vae_name": "qwen_image_vae.safetensors"}},
+  "5": {"class_type": "CLIPTextEncode", "inputs": {"clip": ["2", 0], "text": "1girl, solo, adult woman, long black hair, blue eyes, white shirt, sitting on a wooden chair, looking at viewer, gentle smile, upper body, indoors, window, sunlight, potted plant"}},
+  "6": {"class_type": "CLIPTextEncode", "inputs": {"clip": ["2", 0], "text": "worst quality, low quality, score_1, score_2, score_3, artist name, blurry, jpeg artifacts, chromatic aberration"}},
+  "7": {"class_type": "EmptyLatentImage", "inputs": {"width": 1216, "height": 832, "batch_size": 1}},
+  "8": {"class_type": "SnapRefSimple", "inputs": {
+    "model": ["1", 0], "clip": ["2", 0], "vae": ["3", 0],
+    "adapter": "snapref_v3_fp8.safetensors",
+    "reference": "", "mode": "Style", "strength": 1.0, "fidelity": 1.0,
+    "two_characters": false, "mix_roles": ""
+  }},
+  "9": {"class_type": "KSampler", "inputs": {
+    "model": ["8", 0], "positive": ["5", 0], "negative": ["6", 0], "latent_image": ["7", 0],
+    "seed": 114514, "steps": 28, "cfg": 4.5, "sampler_name": "euler", "scheduler": "simple", "denoise": 1.0
+  }},
+  "10": {"class_type": "VAEDecode", "inputs": {"samples": ["9", 0], "vae": ["3", 0]}},
+  "11": {"class_type": "PreviewImage", "inputs": {"images": ["10", 0]}}
+}

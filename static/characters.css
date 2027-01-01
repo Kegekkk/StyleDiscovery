@@ -1,0 +1,132 @@
+/* Per-form character reference */
+#charactersBtn{color:var(--purple);padding:0 11px}
+#charactersBtn .icon{width:16px}
+form{grid-template-columns:minmax(0,1fr)}
+.characterPick{flex:1;justify-content:flex-start;gap:8px;padding:4px 10px;min-height:36px;height:auto;background:var(--field);color:var(--quiet)}
+.characterPick small{margin-left:auto}
+.characterPick strong{overflow:hidden;text-overflow:ellipsis;color:var(--ink)}
+.characterPick img{width:30px;height:30px;object-fit:cover;border-radius:6px}
+.characterOptions{margin-top:8px}
+.characterOptions .row{gap:9px}
+.characterOptions .row label{flex-shrink:0}
+.characterOptions input[type=range]{flex:1;margin:0}
+.characterOptions input[type=number]{width:67px;height:30px}
+.characterOptions small{display:block;margin-top:5px}
+.withCharacter .characterPick{padding-left:5px;color:var(--ink);background:var(--soft)}
+.withCharacter .characterPick small{color:var(--purple)}
+.withCharacter .clearCharacter{width:27px}
+.roleBadge,#history button span,.charPreview span{background:#18192bbf;color:white;border-radius:6px;font-size:11px;position:absolute}
+.roleBadge,#history button span,#stage span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.roleBadge{left:9px;bottom:9px;padding:3px 7px;max-width:calc(100% - 18px)}
+.roleBadge .icon{display:inline-block;width:13px;height:13px;vertical-align:text-bottom;margin-right:4px}
+#stage span{max-width:calc(100% - 20px)}
+#compareCharacter{padding:0 7px 0 0;gap:6px;font-size:12px;color:var(--purple);border-color:transparent}
+#compareCharacter img{object-fit:cover;width:31px;height:35px;border-radius:6px}
+@media(max-width:1060px){#compareCharacter span{display:none}}
+@media(max-width:365px){#tools .icon{width:14px}#tools{gap:3px}}
+#history button{position:relative}
+#history button span{bottom:2px;left:2px;right:2px;padding:0 4px}
+.job .name small{display:block;overflow:hidden;text-overflow:ellipsis}
+#characters{display:block}
+#returnStyles{color:var(--purple);padding:0 10px;gap:4px}
+.charFilter{padding:15px 0;gap:16px;flex-wrap:wrap}
+.charFilter input{height:36px;max-width:300px}
+#characterList{display:grid;grid-template-columns:repeat(auto-fill,minmax(192px,1fr));gap:16px;align-content:start}
+.characterCard{padding:7px;border:1px solid var(--line);border-radius:12px;background:var(--surface);min-width:0}
+.characterCard.current{border-color:var(--purple);box-shadow:0 0 0 1px var(--purple)}
+.characterCard button{width:100%}
+.charPreview{padding:0;border:0;height:auto;aspect-ratio:4/5;position:relative;overflow:hidden;background:var(--well);display:block}
+.charPreview img{display:block;width:100%;height:100%;object-fit:contain}
+.charPreview span{top:6px;right:6px;padding:5px}
+.charPreview .icon{width:14px;height:14px}
+.charName{display:block;flex:1;overflow:hidden;text-overflow:ellipsis;padding:0 4px;border:none;background:transparent}
+.characterCard button[data-action]{height:34px;flex:1}
+.charEmpty{grid-column:1/-1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;min-height:min(33dvh,350px);border:1px dashed var(--line-strong);background:var(--paper);border-radius:12px;text-align:center}
+.charEmpty>.icon{color:var(--purple);width:44px;height:44px;padding:10px;background:var(--tint);border-radius:14px}
+.charEmpty .tint{margin-top:10px}
+#characterFull{width:100%;height:auto;border:none;border-radius:0;padding:0}
+#portrait{display:block;width:100%;height:min(37dvh,390px);object-fit:contain;background:var(--well);cursor:zoom-in}
+#portraitPanel{padding:12px 20px;border-bottom:1px solid var(--line)}
+#portraitPanel .tint{height:30px;padding:0 10px;font-size:13px}
+#removePortrait{color:var(--danger)}
+#portraitStrip,.castImages{display:flex;gap:8px;min-width:0;overflow:auto;padding:3px}
+#portraitStrip{margin-top:7px}
+.charPreview small{position:absolute;bottom:8px;left:8px;background:#171725c7;color:white;border-radius:6px;padding:2px 7px;font-size:12px}
+#casting{background:var(--surface);border:1px solid var(--line);padding:14px 18px;border-radius:14px}
+.castTop{flex-wrap:wrap}
+.castModes{padding:3px;border-radius:10px;background:var(--soft);gap:2px}
+.castModes button{background:none;border:none;height:30px;font-size:13px;color:var(--quiet)}
+.castModes button[aria-pressed=true]{background:var(--surface);box-shadow:0 1px 5px var(--shadow-hover);color:var(--purple);font-weight:650}
+#castHint{font-size:12px;margin-top:9px;color:var(--quiet)}
+#castHint.error{color:var(--danger)}
+.castPerson{display:flex;align-items:center;gap:12px;margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}
+.castIdentity{display:grid;width:135px;gap:4px}
+.castIdentity strong{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.castImages{flex:1}
+button.castImage{width:55px;height:62px;background:var(--well);border:2px solid transparent;padding:0;position:relative;overflow:hidden}
+button.castImage[aria-pressed=true]{border-color:var(--purple)}
+.castImage b{position:absolute;right:0;bottom:0;background:var(--purple);color:var(--paper);padding:0 4px;border-top-left-radius:6px;font-size:11px}
+.castImage img,.refPreview img{height:100%;width:100%;object-fit:cover}
+.characterOptions .row+.row{margin-top:6px}
+.characterOptions .row label{max-width:62px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px}
+.characterOptions .refPreview{width:31px;height:31px;padding:0;overflow:hidden}
+.multiHelp{font-size:12px;background:var(--tint);border-radius:8px;padding:7px 9px;margin-top:8px}
+.multiHelp.conflict span{color:var(--danger)}
+.multiHelp button{margin-left:5px;height:auto}
+@media(max-width:680px){
+  #casting{padding:10px}
+  .castTop{gap:6px}
+  .castModes button,#useCast{padding-inline:8px;font-size:12px}
+  #castLimit{order:5;width:100%}
+  .castPerson{flex-wrap:wrap;gap:8px}
+  .castIdentity{flex:1;width:auto;min-width:0}
+  .castImages{order:5;flex:1 0 100%}
+  #portraitPanel,#renameCharacter{padding:10px}
+}
+#renameCharacter{padding:16px 20px;gap:10px}
+#renameCharacter input{height:36px}
+#renameCharacter label{margin-bottom:-4px}
+@media(min-width:871px){
+  #panel .actions,#redrawActions{position:sticky;bottom:0}
+  #panel .actions{background:var(--surface);box-shadow:0 18px 0 var(--surface)}
+  #redrawActions{background:var(--surface);box-shadow:0 18px 0 var(--surface)}
+  #redraw,#defaults{gap:12px}
+}
+@media(min-width:871px) and (max-height:910px){
+  #redraw,#defaults{gap:9px}
+  #redraw .field:last-child,#defaults .field:last-child{display:flex;align-items:center;gap:9px}
+  form .field:last-child .scale,form .field:last-child .spacer{display:none}
+  form .field:last-child .row:first-child{display:contents}
+  form .field:last-child label{flex-shrink:0}
+  form .field:last-child input[type=range]{flex:1;margin:0}
+  form .field:last-child input[name=strength]{order:2;width:67px}
+  #redraw textarea[name=positive],#defaults.withCharacter textarea[name=positive]{height:78px}
+  #redraw textarea[name=negative],#defaults.withCharacter textarea[name=negative]{height:58px}
+}
+@media(min-width:871px) and (max-height:780px){
+  #redraw.withCharacter{gap:7px}
+  #redraw.withCharacter .field:has(.dice){display:grid;grid-template-columns:auto 1fr;align-items:center;gap:10px}
+  #redraw.withCharacter .field>label{margin:0}
+  #redraw.withCharacter textarea{margin-top:4px}
+  #redraw.withCharacter textarea[name=positive]{height:64px}
+  #redraw.withCharacter textarea[name=negative]{height:46px}
+  #redraw.withCharacter .characterOptions small{display:none}
+  #redraw.withCharacter .characterOptions{margin-top:5px}
+  #detail aside{padding-block:10px}
+}
+@media(max-width:580px){
+  .charFilter input{max-width:none;flex:1 1 58%}
+  #charGuide{order:1;width:100%}
+  #characterList{gap:9px;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .characterCard button[data-action]{padding:0 6px}
+  #importBtns button{padding:0 9px}
+  #charactersBtn{padding:0 8px}
+  #drop h2{font-size:16px}
+  .heading{flex-wrap:wrap}
+  .heading h1{font-size:20px}
+  .bar{height:auto;min-height:60px;flex-wrap:wrap}
+}
+@media(max-width:415px){
+  #charactersBtn .icon,.styleImport{display:none}
+  #importBtns button{width:34px}
+}

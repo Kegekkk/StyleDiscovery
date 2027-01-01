@@ -1,0 +1,121 @@
+// Run with node --test tests/gallery.test.js. No browser or GPU required.
+const {test} = require('node:test');
+const assert = require('node:assert/strict');
+const {readFileSync} = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+
+function gallery() {
+  const source = readFileSync(path.join(__dirname, '../static/role-selection.js'), 'utf8');
+  const api = vm.runInNewContext(source + '\n;({selections, selectionKey, galleryRow, matchesStatus, galleryBadge, redrawParams, results})');
+  const row = item=>api.galleryRow(item,api.selectionKey('defaults'));
+  return {...api, row, galleryImage:item=>row(item).image, hasResult:item=>api.matchesStatus(row(item),'done')};
+}
+const ref = (character_id, ref_id=0) => ({character_id,ref_id});
+const run = (id,params={},extra={}) => ({id,params,status:'done',image:id+'.png',...extra});
+
+test('clear Red, view style-only, then restore Red without losing the pinned cover',()=>{
+  const g=gallery();
+  const item={cover:8,runs:[run(12,{character_id:1}), run(8,{character_id:1}), run(7), run(6)]};
+  for (const [refs,expected] of [[[ref(1)],8],[[],7],[[ref(2)],undefined],[[ref(1)],8]]) {
+    g.selections.defaults=refs;
+    assert.equal(g.galleryImage(item)?.id,expected);
+    assert.equal(g.hasResult(item),expected!==undefined);
+    assert.equal(g.results(item).length,4);
+    assert.equal(item.cover,8);
+  }
+});
+
+test('other combinations, missing images, deleted characters and failures cannot fill a style-only slot',()=>{
+  const g=gallery();
+  const item={cover:6,runs:[
+    run(7,{}, {status:'failed'}),run(6,{character_refs:[ref(2),ref(1)]}),
+    run(5,{character_id:1,character_refs:[]}),run(4,{}, {character_deleted:true}),run(3,{}, {image:null})
+  ]};
+  assert.equal(g.galleryImage(item),undefined);
+  assert.equal(g.hasResult(item),false);
+  item.runs.push(run(2,{character_refs:[]},{batch:'scenes'}));
+  assert.equal(g.galleryImage(item).id,2);
+  assert.equal(g.hasResult(item),true);
+  item.runs.push(run(1,{}));
+  assert.equal(g.galleryImage(item).id,1);
+  item.cover=2;
+  assert.equal(g.galleryImage(item).id,2);
+});
+
+test('ordered group and single-person multi-reference results match their own slots',()=>{
+  const g=gallery();
+  const sets=[[ref(1),ref(2)],[ref(2),ref(1)],[ref(1),ref(1,4)],[ref(1)],[]];
+  const item={cover:1,runs:sets.map((refs,i)=>run(i+1,{character_refs:refs}))};
+  sets.forEach((refs,i)=>{
+    g.selections.defaults=refs.map(r=>({...r,strength:0.8}));
+    assert.equal(g.galleryImage(item).id,i+1);
+    assert.equal(g.hasResult(item),true);
+  });
+});
+
+test('cancelled or failed attempts never provide a default seed, prompt or blend for a new draw',()=>{
+  const g=gallery(), refs=[ref(1),ref(2)];
+  g.selections.defaults=refs;
+  for (const status of ['cancelled','failed']) {
+    const attempt=run(5,{character_refs:refs,seed:5,positive:'old',blend:[{id:1}]},{status,image:null});
+    const row=g.row({cover:4,runs:[attempt,run(4)]});
+    assert.equal(row.image,undefined);
+    assert.equal(g.redrawParams(row.first),undefined);
+    assert.equal(g.matchesStatus(row,'new'),true);
+    assert.equal(g.matchesStatus(row,'failed'),status==='failed');
+    assert.equal(g.galleryBadge(row),status);
+    assert.equal(row.otherResults,true);
+  }
+});
+
+test('a cancelled retry leaves the successful image available, a failed retry still reports an error',()=>{
+  const g=gallery();
+  for (const status of ['cancelled','failed']) {
+    const row=g.row({cover:2,runs:[run(5,{}, {status,image:null}),run(4,{seed:4}),run(2,{seed:2})]});
+    assert.equal(row.image.id,2);
+    assert.equal(row.first.id,4);
+    assert.equal(g.matchesStatus(row,'done'),true);
+    assert.equal(g.matchesStatus(row,'new'),false);
+    assert.equal(g.galleryBadge(row),status==='failed'?'failed':'done');
+  }
+});
+
+test('a running scene takes priority over later queued scenes without mixing role results',()=>{
+  const g=gallery(), p={character_id:1};
+  const item={runs:[run(4,p,{status:'queued'}),run(3,p,{status:'running'}),run(2,p)]};
+  const row=g.row(item);
+  assert.equal(row.active.id,3);
+  assert.equal(g.galleryBadge(row),'running');
+  assert.equal(row.latest,undefined);
+  assert.equal(g.matchesStatus(row,'busy'),true);
+  assert.equal(g.matchesStatus(row,'new'),false);
+  assert.equal(g.matchesStatus(row,'done'),false);
+  g.selections.defaults=[ref(1)];
+  assert.equal(g.galleryImage(item).id,2);
+  assert.equal(g.galleryBadge(g.row(item)),'running');
+});
+
+test('filtering and displaying one gallery row inspect the history only once',()=>{
+  const g=gallery();
+  let reads=0;
+  const runs=Array.from({length:100},(_,i)=>({...run(100-i),get params(){reads++;return {};}}));
+  const row=g.row({runs,cover:1});
+  for (const status of ['','done','new','failed','busy']) g.matchesStatus(row,status);
+  assert.equal(g.galleryBadge(row),'done');
+  assert.equal(row.image.id,1);
+  assert.equal(reads,runs.length);
+});
+
+test('batch count and seed preview stay exact at the largest supported integer',()=>{
+  const source=readFileSync(path.join(__dirname,'../static/reroll.js'),'utf8');
+  const limits=vm.runInNewContext(source+'\n;rerollLimits',{window:{addEventListener(){}}});
+  const max=Number.MAX_SAFE_INTEGER;
+  assert.equal(limits(2,250,0).total,500);
+  assert.equal(limits(2,251,0).total,502);
+  for (const n of [0,1.5,501,NaN]) assert.equal(limits(1,n,0).countOK,false);
+  for (const start of [-1,0.5,NaN,max]) assert.equal(limits(1,2,start).seedOK,false);
+  assert.equal(limits(1,2,max-1).last,max);
+  assert.equal(limits(1,2,max-1).seedOK,true);
+  assert.equal(limits(1,1,max).seedOK,true);
+});

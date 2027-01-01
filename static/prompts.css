@@ -1,0 +1,24 @@
+.promptBar{gap:7px;flex-wrap:wrap}
+.promptBar .textBtn{height:23px;font-size:12px;gap:3px}
+.promptBar .icon{height:13px;width:13px}
+.promptBar .editPrompt{color:var(--purple)}
+.promptMode{padding:1px 6px;border-radius:6px;font-size:11px;background:var(--soft);color:var(--quiet)}
+.promptMode.changed,#promptTabs .changed{color:var(--purple)}
+.promptMode.changed::after,#promptTabs .changed::after{content:"";display:inline-block;vertical-align:middle;width:5px;height:5px;border-radius:50%;background:currentColor;margin-left:4px}
+#promptDialog{width:min(620px,94vw)}
+#promptEditor{padding:18px 22px 20px;gap:14px}
+#promptEditor textarea{resize:vertical;min-height:72px}
+#promptTabs{padding:4px;gap:3px;border-radius:11px;background:var(--soft)}
+#promptTabs button{flex:1;border:0;gap:0;background:transparent;color:var(--quiet);height:33px}
+#promptTabs [aria-pressed=true]{background:var(--surface);color:var(--purple);box-shadow:0 1px 4px var(--shadow);font-weight:650}
+#promptGuide,#promptStatus{color:var(--quiet);line-height:1.6;font-size:12px}
+#promptGuide{margin:10px 2px 0}
+.promptTools .textBtn{height:24px;font-size:12px}
+.promptFooter{border-top:1px solid var(--line);padding-top:15px;justify-content:space-between}
+@media(max-width:540px){
+  #promptEditor{padding:12px 14px}
+  #promptTabs button{padding:0 5px}
+  .promptFooter{flex-wrap:wrap}
+  #promptSave{width:100%}
+  .promptBar{gap:5px}
+}

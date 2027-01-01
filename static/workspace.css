@@ -1,0 +1,63 @@
+#workspaces{display:flex;gap:3px;padding:4px;background:var(--soft);border-radius:11px;margin-left:12px}
+#workspaces a{display:flex;align-items:center;gap:5px;color:var(--quiet);font-size:13px;font-weight:600;padding:6px 13px;border-radius:8px;transition:background-color .15s,color .15s}
+#workspaces a:hover{color:var(--purple)}
+#workspaces a[aria-current]{background:var(--surface);box-shadow:0 1px 4px var(--shadow-hover);color:var(--purple)}
+#workspaces small{font-size:11px;font-weight:500;color:inherit}
+#exportDialog{width:min(94vw,740px)}
+#exportDialog[open]{display:grid;grid-template-rows:auto minmax(0,1fr) auto}
+#exportBody{padding:18px 22px;overflow:auto;min-height:0}
+#exportHint{margin:16px 0;line-height:1.75;color:var(--quiet);font-size:13px}
+.exportModes{background:var(--soft);border-radius:11px;padding:4px;gap:4px}
+.exportModes button{flex:1;background:transparent;border-color:transparent}
+.exportModes button[aria-pressed=true]{background:var(--surface);box-shadow:0 1px 5px var(--shadow-hover);font-weight:600}
+#placeholderEditor{font-size:13px}
+#tokenFormat{height:32px}
+#exportFields{margin:12px 0 16px;border-top:1px solid var(--line)}
+#exportFields>div{display:grid;grid-template-columns:132px minmax(140px,1fr) minmax(0,1fr);align-items:center;gap:12px;min-height:48px;border-bottom:1px solid var(--line)}
+#exportFields input[type=text]{padding:6px 10px;height:33px;font-family:Consolas,monospace}
+#exportFields input[aria-invalid=true]{border-color:var(--danger)}
+#exportFields input:disabled{opacity:.55}
+#exportFields code{color:var(--quiet);text-overflow:ellipsis;white-space:nowrap;overflow:hidden;font-size:12px}
+#exportFields div:has(input:checked) code{color:var(--purple)}
+#exportPreview summary{cursor:pointer;font-size:13px;color:var(--purple)}
+#exportPreview pre{max-height:310px;overflow:auto;padding:12px;background:var(--well);border-radius:10px;white-space:pre-wrap;overflow-wrap:anywhere;user-select:all;font:12px/1.55 Consolas,monospace}
+.exportFooter{padding:14px 22px;border-top:1px solid var(--line)}
+@media(max-width:990px){
+  #workspaces{margin-left:0}
+  #workspaces a{padding:6px 9px}
+  #connection b,#helpBtn,#connection .icon{display:none}
+}
+@media(max-width:805px){
+  header{flex-wrap:wrap;height:auto;min-height:68px;padding-block:9px}
+  #workspaces{order:10;width:100%}
+  #workspaces a{flex:1;justify-content:center}
+}
+@media(max-width:570px){
+  #exportFields>div{grid-template-columns:110px minmax(0,1fr);padding:6px 0;gap:4px}
+  #exportFields code{grid-column:2}
+  #exportBody,.exportFooter{padding:12px}
+  .exportFooter button{padding:0 8px}
+  #exportFields .check{font-size:12px}
+  #exportCount{font-size:11px}
+  #profile .title{flex-wrap:wrap}
+}
+@media(prefers-reduced-motion:reduce){#workspaces a{transition:none}}
+#rankingBar,#blendEditor{padding:12px;background:var(--soft);border:1px solid var(--line);border-radius:12px;margin:0 0 16px;overflow-wrap:anywhere}
+#rankingBar{flex-wrap:wrap}
+#rankingBar small,#blendHint{display:block;line-height:1.7}
+#rankingBar input{width:75px}
+#blendEditor{margin:10px 0;padding:10px}
+#blendEditor h2{font-size:14px}
+#layers .row,#sourceLayers .row{gap:5px;margin-top:6px;font-size:12px}
+#layers img,#sourceLayers img{width:42px;height:36px;object-fit:cover;border-radius:6px}
+#blendName{margin:5px 0 8px}
+#blendSources{background:var(--soft);border-radius:9px;padding:8px 10px;margin:0 0 12px}
+#blendSources summary{color:var(--purple);font-size:13px;cursor:pointer}
+#repeatBlend{margin-top:6px}
+.blendMark{color:var(--purple);margin-right:4px}
+@media(max-width:580px){#tabs{flex-wrap:wrap;gap:0 12px}#tabs button{height:38px}}
+#layers input{width:66px;padding:5px;height:31px}
+#layers .iconBtn{width:22px}
+#recommend{font-size:12px;height:32px;padding:0 10px}
+.exportFooter{flex-wrap:wrap}
+@media(max-width:490px){.exportModes button{font-size:12px;padding:0 4px}.exportModes{gap:0}#detail .title{flex-wrap:wrap}#origin{max-width:21%}}
