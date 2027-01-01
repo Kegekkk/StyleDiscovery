@@ -138,3 +138,58 @@ test('Pixel Decoder hints distinguish 1x and 2x files, ignoring parent folders',
   assert.equal(scale('MOSS-Image\\flux2_fullpid_anime2x.safetensors'),2);
   assert.equal(scale('flux2_litepid_real2X.safetensors'),2);
 });
+
+function dropTarget() {
+  const window={}, drag={hidden:true}, imports=[];
+  const source=readFileSync(path.join(__dirname,'../static/file-drop.js'),'utf8');
+  vm.runInNewContext(source,{
+    window, $:()=>drag, topDialog:()=>window.dialog, onCharacters:()=>!!window.characters,
+    importFiles:(files,characters)=>imports.push({files,characters})
+  });
+  const event=()=>({
+    target:{tagName:'IMG'}, preventDefault(){},
+    dataTransfer:{types:['Files'],files:[{name:'preview.png'}],setData(type){this.types.push(type);}}
+  });
+  return {window,drag,imports,event};
+}
+
+test('dragging an existing thumbnail never imports its file or blocks later external drops',()=>{
+  const {window,drag,imports,event}=dropTarget();
+  const internal=event();
+  window.ondragstart(internal);
+  window.ondragover(internal);
+  assert.equal(drag.hidden,true);
+  assert.equal(internal.dataTransfer.dropEffect,'none');
+  window.ondrop(internal);
+  assert.equal(imports.length,0);
+
+  // A cancelled image drag has no corresponding drop.
+  window.ondragstart(event());
+  for (const characters of [false,true]) {
+    window.characters=characters;
+    const external=event();
+    window.ondragover(external);
+    assert.equal(drag.hidden,false);
+    window.ondrop(external);
+    assert.equal(drag.hidden,true);
+    assert.deepEqual(imports.shift(),{files:external.dataTransfer.files,characters});
+    assert.equal(imports.length,0);
+  }
+});
+
+test('non-file drags, empty drops and dialogs do not submit imports',()=>{
+  const {window,drag,imports,event}=dropTarget();
+  const text=event();
+  text.dataTransfer.types=['text/plain'];
+  window.ondragover(text);
+  assert.equal(drag.hidden,true);
+  window.ondrop(text);
+  const empty=event();
+  empty.dataTransfer.files=[];
+  window.ondrop(empty);
+  window.dialog={};
+  window.ondragover(event());
+  assert.equal(drag.hidden,true);
+  window.ondrop(event());
+  assert.equal(imports.length,0);
+});

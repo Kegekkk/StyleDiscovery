@@ -709,24 +709,6 @@ async function importFiles(list,characters=false) {
 }
 $$('[data-pick]').forEach(b=>b.onclick=()=>$(b.dataset.pick).click());
 for (const id of ['files','folder']) $(id).onchange=e=> {importFiles(e.target.files);e.target.value='';};
-window.ondragover = e=> {
-  e.preventDefault();
-  const dialog = topDialog();
-  if (e.dataTransfer.types.includes('Files') && !dialog) {
-    const drag = $('drag');
-    if (drag.hidden) {
-      (dialog||document.body).append(drag);
-      drag.textContent = onCharacters()?'松开以导入角色':'松开以导入画风';
-      drag.hidden = false;
-    }
-  }
-};
-window.ondragleave = e=> { if (!e.relatedTarget) $('drag').hidden=true; };
-window.ondrop = e=> {
-  e.preventDefault();
-  $('drag').hidden = true;
-  if (!topDialog()) importFiles(e.dataTransfer.files,onCharacters());
-};
 let revision;
 async function poll() {
   try {
