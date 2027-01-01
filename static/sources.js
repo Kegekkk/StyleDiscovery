@@ -27,19 +27,25 @@
     <form id="sourceForm" autocomplete="off">
       <div class="sourceSelector">
         <label><input type="radio" name="kind" value="pixiv">Pixiv 排行榜</label>
+        <label><input type="radio" name="kind" value="search">Pixiv 关键词</label>
         <label><input type="radio" name="kind" value="folder">本地文件夹</label>
       </div>
       <fieldset id="sourcePixiv">
         <div class="sourceRanking">
-          <label>榜单<select name="ranking">
+          <label id="rankKind">榜单<select name="ranking">
             <option value="daily">日榜</option><option value="weekly">周榜</option>
             <option value="monthly">月榜</option><option value="rookie">新人榜</option>
             <option value="original">原创榜</option>
           </select></label>
-          <label>榜单日期 <small>留空取最新</small><input type="date" name="date"></label>
+          <label id="rankDate">榜单日期 <small>留空取最新</small><input type="date" name="date"></label>
+          <label id="searchWord">关键词<input name="keyword" type="text" maxlength="100" required placeholder="例如 風景" spellcheck="false"></label>
+          <label id="searchMatch">匹配方式<select name="match">
+            <option value="tag">标签包含</option><option value="exact">标签完全匹配</option>
+            <option value="text">标题与说明</option>
+          </select></label>
           <label>读取前几页<input type="number" min="1" max="10" name="pages" required></label>
         </div>
-        <small>按排名读取全年龄插画，每部作品取首图。预扫描仅读榜单，相似度和文件完整性在入库时检查。请遵守平台规则与创作者许可。</small>
+        <small><span id="pixivOrder"></span>仅采集公开全年龄插画的首图。预扫描仅读取列表，相似度和文件完整性在入库时检查。请遵守平台规则与创作者许可。</small>
       </fieldset>
       <fieldset id="sourceFolder">
         <label>本地绝对路径<input type="text" name="folder" spellcheck="false" placeholder="留空使用 ${moss?'data/moss/inbox':'data/inbox'}"></label>
@@ -89,12 +95,12 @@
 
   const form = $('sourceForm'), fields = form.elements;
   const numberFields = ['pages','limit','per_artist','min_side','max_ratio','similarity'];
-  const textFields = ['kind','ranking','date','folder','time','exclude_tags'];
+  const textFields = ['kind','ranking','date','keyword','match','folder','time','exclude_tags'];
   const toggles = ['recursive','enabled','generate'];
   let dirty = false, submitting = false, records = false, lastReport = null;
 
   function setForm(data) {
-    for (const key of [...textFields,...numberFields]) fields[key].value = data[key];
+    for (const key of [...textFields,...numberFields]) fields[key].value = data[key] ?? (key==='match'?'tag':'');
     for (const key of toggles) fields[key].checked = data[key];
     dirty = false;
     syncControls();
@@ -112,7 +118,11 @@
   }
 
   function syncControls() {
-    const pixiv = fields.kind.value === 'pixiv';
+    const pixiv = fields.kind.value !== 'folder', search = fields.kind.value === 'search';
+    $('rankKind').hidden = $('rankDate').hidden = fields.ranking.disabled = fields.date.disabled = search;
+    $('searchWord').hidden = $('searchMatch').hidden = fields.keyword.disabled = fields.match.disabled = !search;
+    fields.keyword.setCustomValidity(search && !fields.keyword.value.trim()?'请输入检索关键词':'');
+    $('pixivOrder').textContent = search?'按最新发布顺序检索。':'按榜单排名读取。';
     $('sourcePixiv').hidden = $('sourcePixiv').disabled = !pixiv;
     $('sourceFolder').hidden = $('sourceFolder').disabled = pixiv;
     fields.time.disabled = !fields.enabled.checked;

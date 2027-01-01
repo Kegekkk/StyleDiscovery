@@ -123,7 +123,7 @@ class References(Batch):
 
 
 class Export(BaseModel):
-    placeholders: dict[str, str] = Field(default_factory=dict, max_length=32)
+    placeholders: dict[str, str] = Field(default_factory=dict, max_length=64)
 
 
 class Scene(BaseModel):

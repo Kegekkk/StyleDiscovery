@@ -27,6 +27,12 @@
 #sourceFolder small{margin:0}
 .sourceRanking,.sourceLimits,.sourceColumns{display:grid;gap:12px;grid-template-columns:repeat(2,minmax(0,1fr))}
 .sourceRanking{grid-template-columns:1fr 1.3fr .8fr}
+.sourceRanking:has(#searchWord:not([hidden])){grid-template-columns:1.45fr 1fr .75fr}
+@media(max-width:580px){
+  .sourceRanking:has(#searchWord:not([hidden])){grid-template-columns:1.4fr 1fr}
+  #searchWord{grid-column:1 / -1}
+  .sourceSelector label{font-size:12px}
+}
 .sourceColumns{grid-template-columns:1.2fr 1fr;border-top:1px solid var(--line);margin-top:16px;padding-top:16px;gap:22px}
 .sourceColumns section+section{border-left:1px solid var(--line);padding-left:22px}
 .sourceColumns h3{display:flex;align-items:center;gap:7px;font-size:14px;margin:0 0 12px}

@@ -36,6 +36,17 @@ dialog.prefs{width:min(94vw,636px);overflow:hidden}
 #pidEnabled{width:16px;height:16px;margin:0;accent-color:var(--accent)}
 #pidOptions{display:grid;grid-template-columns:minmax(0,1fr) 100px;gap:12px;margin-top:10px}
 #pidHint{display:block;margin-top:6px;overflow-wrap:anywhere}
+#loraStack{display:grid;gap:8px}
+.loraRow{display:grid;grid-template-columns:18px minmax(0,1fr) 77px 77px auto;gap:8px;align-items:end;background:var(--soft);padding:9px;border-radius:10px}
+.loraRow b{color:var(--purple);text-align:center;line-height:36px;font-size:13px}
+.loraRow .row{gap:2px}
+.loraRow button{width:28px;padding:0;height:36px;font-size:16px}
+.loraRow .remove{color:var(--danger)}
+@media(max-width:540px){
+  .loraRow{grid-template-columns:18px repeat(2,minmax(0,1fr)) auto}
+  .loraRow label:first-of-type{grid-column:2/-1}
+  .loraRow label:nth-of-type(2){grid-column:2}
+}
 @media(max-width:500px){#pidOptions{grid-template-columns:minmax(0,1fr)}}
 #connectionForm label+small{margin:6px 0 18px}
 #currentConnection{padding:10px 12px;background:var(--soft);border-radius:9px;font-size:12px;margin-bottom:16px;overflow-wrap:anywhere}

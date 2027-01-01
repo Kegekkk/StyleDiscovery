@@ -11,14 +11,16 @@ from threading import Event, Lock, Thread
 from typing import Literal
 
 from PIL import Image, ImageOps
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 from pixiv_source import PixivSource
 
 CHARTS = {"daily": "日榜", "weekly": "周榜", "monthly": "月榜", "rookie": "新人榜", "original": "原创榜"}
 
 class Source(BaseModel):
-    kind: Literal["pixiv", "folder"] = "pixiv"
+    kind: Literal["pixiv", "search", "folder"] = "pixiv"
+    keyword: str = Field(default="", max_length=100)
+    match: Literal["tag", "exact", "text"] = "tag"
     ranking: Literal["daily", "weekly", "monthly", "rookie", "original"] = "daily"
     date: str = Field(default="", pattern=r"^(?:\d{4}-\d{2}-\d{2})?$")
     pages: int = Field(default=3, ge=1, le=10)
@@ -33,6 +35,13 @@ class Source(BaseModel):
     time: str = Field(default="13:00", pattern=r"^(?:[01]\d|2[0-3]):[0-5]\d$")
     enabled: bool = False
     generate: bool = False
+
+    @model_validator(mode="after")
+    def valid_search(self):
+        self.keyword = self.keyword.strip()
+        if self.kind == "search" and (self.keyword in ("", ".", "..") or not self.keyword.isprintable()):
+            raise ValueError("请输入有效的 Pixiv 检索关键词")
+        return self
 
     @field_validator("date")
     @classmethod
@@ -202,9 +211,12 @@ class Collector:
 
     def collect(self, config, mode):
         preview = mode == "preview"
-        online = config.kind == "pixiv"
+        online = config.kind != "folder"
         root = Path(config.folder) if config.folder else self.inbox
         label = f"Pixiv · {CHARTS[config.ranking]} · {config.date or '最新'}" if online else str(root)
+        if config.kind == "search":
+            match = {"tag":"标签包含", "exact":"标签完全匹配", "text":"标题与说明"}[config.match]
+            label = f"Pixiv · {match} · {config.keyword}"
         report = dict(mode=mode, folder=label, created=datetime.now(timezone.utc).isoformat(), rows=[], error="")
         progress = self.progress
         def note(entry, reason, category):
@@ -220,12 +232,16 @@ class Collector:
             counts = Counter()
             contents, ids, hashes, defaults = self.known(config.similarity >= 0 and not (online and preview))
             with (PixivSource() if online else nullcontext()) as source:
-                entries = source.ranking(config.ranking, config.date, config.pages) if online else files_in(
-                    root, config.recursive, self.lib.media, self.excluded)
+                if config.kind == "search":
+                    entries = source.search(config.keyword, config.match, config.pages)
+                elif online:
+                    entries = source.ranking(config.ranking, config.date, config.pages)
+                else:
+                    entries = files_in(root, config.recursive, self.lib.media, self.excluded)
                 for entry in entries:
                     if self.cancel.is_set():
                         break
-                    if online and entry.get("date"):
+                    if config.kind == "pixiv" and entry.get("date"):
                         report["folder"] = f"Pixiv · {CHARTS[config.ranking]} · {entry['date']}"
                     progress["name"] = entry["name"]
                     try:
@@ -269,7 +285,8 @@ class Collector:
                                 note(entry, "近似图片", "skipped")
                                 continue
                             if not preview:
-                                origin = {k:entry[k] for k in ("id", "artist", "artist_id", "title", "url", "rank", "date", "mode") if k in entry}
+                                origin = {k:entry[k] for k in ("id", "artist", "artist_id", "title", "url",
+                                                               "rank", "date", "mode", "keyword", "match") if k in entry}
                                 origin.update(kind=config.kind, width=width, height=height, tags=[t[:100] for t in entry["tags"][:50]])
                                 result, _ = self.lib.add(entry["name"], content, origin=origin, dhash=fingerprint,
                                                          generate=defaults if config.generate else None)

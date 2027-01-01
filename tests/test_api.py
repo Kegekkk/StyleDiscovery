@@ -55,6 +55,7 @@ class ComfyStub(BaseHTTPRequestHandler):
                 "UNETLoader": node(unet_name=["Anima/blue.safetensors", "MOSS-Image/green.safetensors"]),
                 "CLIPLoader": node(clip_name=["clip.safetensors"]),
                 "VAELoader": node(vae_name=["vae.safetensors", PID_FILE]),
+                "LoraLoader": node(lora_name=["ink.safetensors","vivid.safetensors"]),
                 "Flux2PixelDecoderLoader": node(pid_name=["vae.safetensors", PID_FILE],
                                                 precision=["fp16", "bf16", "fp32"]),
                 "Flux2PixelDecoderDecode": node(samples="LATENT", flux2_pid="FLUX2_PID"),
@@ -165,6 +166,55 @@ class TestStyleAPI(unittest.TestCase):
         self.assertIsNone(params.pop("character_id", None))
         self.assertEqual(params.pop("character_strength", 1), 1)
         self.assertEqual(params, expected)
+
+    def test_lora_stack_snapshot_and_canvas(self):
+        for prefix in ("/api/", "/moss/api/"):
+            def state():
+                return self.client.get(prefix+"state").raise_for_status().json()
+
+            def post(path, **body):
+                return self.client.post(prefix+path,json=body).raise_for_status().json()
+
+            original = state()["workflow_settings"]
+            opts = self.client.get(prefix+"workflow-options").json()["loras"]
+            self.assertFalse(opts["missing"])
+            layers = [dict(lora_name=name, strength_model=0.75, strength_clip=-0.25*i)
+                      for i, name in enumerate(opts["files"])]
+            custom = dict(original, loras=layers)
+            if prefix.startswith("/moss"):
+                custom["pixel_decoder"] = dict(pid_name=PID_FILE,precision="fp16")
+            for bad in (layers*5, [dict(layers[0],lora_name="../bad")],
+                        [dict(layers[0],strength_model=101)], [dict(layers[0],model=["1",0])]):
+                response = self.client.post(prefix+"workflow-settings",json=dict(custom,loras=bad))
+                self.assertEqual(response.status_code,422)
+            post("workflow-settings",**custom)
+            iid, = self.client.post(prefix+"import",files={"files": ("style.png",png("blue"))}).json()["added"]
+            post("pause",paused=True)
+            rid, = post("generate",ids=[iid],params=PARAMS)["queued"]
+            post("workflow-settings",**original)
+            post("pause",paused=False)
+            self.wait_for(lambda s:state()["items"][0]["runs"][0]["status"]=="done")
+            self.assertEqual(state()["items"][0]["runs"][0]["workflow_settings"],custom)
+            path = f"workflow/{rid}"
+            graph = self.client.get(prefix+path).json()
+            for node, model, clip in (("15",["1",0],["2",0]),("16",["15",0],["15",1])):
+                self.assertEqual(graph[node]["inputs"],dict(layers[int(node)-15],model=model,clip=clip))
+            self.assertEqual(graph["8"]["inputs"]["model"],["16",0])
+            if prefix == "/api/":
+                self.assertEqual(graph["8"]["inputs"]["clip"],["16",1])
+            for node in ("5","6"):
+                self.assertEqual(graph[node]["inputs"]["clip"],["16",1])
+            exported = post(path+"/export",placeholders=dict(lora_name_2="WEIGHT",strength_clip_1="GAIN"))
+            self.assertEqual(exported["16"]["inputs"]["lora_name"],"WEIGHT")
+            self.assertEqual(exported["15"]["inputs"]["strength_clip"],"GAIN")
+            canvas = self.client.get(prefix+path+"/canvas").json()
+            links = [link[1:] for link in canvas["links"]]
+            self.assertIn([15,1,16,1,"CLIP"],links)
+            self.assertIn([16,0,8,0,"MODEL"],links)
+            post("reroll",targets=[dict(id=iid,run=rid)],count=1)
+            self.wait_for(lambda s:state()["items"][0]["runs"][0]["status"]=="done")
+            self.assertEqual(self.stub.prompts[-1]["16"],graph["16"])
+            self.assertEqual(state()["workflow_settings"],original)
 
     def test_moss_pixel_decoder_roundtrip(self):
         def post(path, **data):

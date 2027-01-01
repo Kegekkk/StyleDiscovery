@@ -1,10 +1,11 @@
-"""Sequential, anonymous access to Pixiv's public illustration rankings."""
+"""Sequential, anonymous access to public Pixiv rankings and search results."""
 from datetime import date as Date
 from io import BytesIO
 import json
 import re
 import time
 from threading import Lock
+from urllib.parse import quote
 
 import httpx
 from PIL import Image
@@ -12,6 +13,7 @@ from PIL import Image
 
 SITE = "https://www.pixiv.net"
 MODES = {"daily", "weekly", "monthly", "rookie", "original"}
+SEARCH_MODES = {"tag": "s_tag", "exact": "s_tag_full", "text": "s_tc"}
 MAX_IMAGE = 32 * 1024 * 1024
 MAX_JSON = 4 * 1024 * 1024
 MIN_INTERVAL = 1.3
@@ -68,6 +70,8 @@ class PixivSource:
                 if code in (401, 403, 429) or response.is_redirect:
                     raise RuntimeError(f"Pixiv 限制访问（HTTP {code}），已停止采集，请稍后再试")
                 if code in (404, 410):
+                    if "/ajax/search/" in url:
+                        raise RuntimeError("Pixiv 检索不可用，请检查关键词或稍后再试")
                     raise error("作品已不可用" if single else "未找到公开榜单，请检查日期和榜单类型")
                 if code != 200:
                     raise RuntimeError(f"Pixiv 请求失败（HTTP {code}），已停止采集")
@@ -98,6 +102,44 @@ class PixivSource:
         if not isinstance(data, dict):
             raise RuntimeError("Pixiv 返回数据异常")
         return data
+
+    def search(self, keyword, match, pages):
+        keyword = keyword.strip()
+        if (not keyword or keyword in (".", "..") or len(keyword) > 100 or not keyword.isprintable()
+                or match not in SEARCH_MODES or not 1 <= pages <= 10):
+            raise RuntimeError("请检查 Pixiv 关键词、匹配方式和页数")
+        params = dict(word=keyword, order="date_d", mode="safe", type="all", s_mode=SEARCH_MODES[match])
+        path = "/ajax/search/artworks/" + quote(keyword, safe="")
+        seen, position = set(), 0
+        for page in range(1, pages + 1):
+            response = self._json(path, params=dict(params, p=page))
+            body = response.get("body")
+            group = body.get("illustManga") if isinstance(body, dict) else None
+            rows = group.get("data") if isinstance(group, dict) else None
+            if response.get("error") or not isinstance(rows, list):
+                raise RuntimeError("Pixiv 未提供公开检索结果，可能需要登录或接口已变更，已停止采集")
+            before = len(seen)
+            for row in rows:
+                position += 1
+                if not isinstance(row, dict) or not _id(row.get("id")):
+                    continue
+                iid = str(row["id"])
+                if iid in seen:
+                    continue
+                seen.add(iid)
+                if (str(row.get("xRestrict")) != "0" or str(row.get("restrict", 0)) != "0"
+                        or row.get("isMasked") or row.get("isUnlisted") or row.get("isAdContainer")):
+                    continue
+                try:
+                    entry = _entry(dict(row, illust_id=iid, rank=position, illust_type=row.get("illustType"),
+                                        user_name=row.get("userName"), user_id=row.get("userId")),
+                                   "search", str(row.get("createDate") or "")[:10])
+                except (TypeError, ValueError):
+                    continue
+                if entry:
+                    yield dict(entry, keyword=keyword, match=match)
+            if len(seen) == before or (isinstance(group.get("total"), int) and position >= group["total"]):
+                break
 
     def ranking(self, mode, date, pages):
         if mode not in MODES or not 1 <= pages <= 10:

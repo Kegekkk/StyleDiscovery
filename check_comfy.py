@@ -83,7 +83,7 @@ def plan_workflow(key, template, saved, catalog):
             changes[field] = choices[0]
     proposed = RenderSettings.model_validate(settings | changes).model_dump()
     graph = configure_graph(template, proposed)
-    fields = (*CHOICES, "pid_name", "precision")
+    fields = (*CHOICES, "pid_name", "precision", "lora_name")
     issues = inspect_workflow(graph, catalog, fields)
     if any("SnapRef" in issue for issue in issues):
         links["SnapRef"] = snapref

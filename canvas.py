@@ -1,5 +1,6 @@
 """Build an editable ComfyUI 0.4 LiteGraph document from a saved API snapshot."""
 from uuid import uuid4
+from preferences import LORA_FIELDS, lora_nodes
 
 # Socket order must match the frontend. Widget values are serialized separately.
 LAYOUT = {
@@ -42,9 +43,16 @@ def snap_values(kind, data):
 
 def canvas(graph):
     nodes, links = {}, []
+    stack = {key: i for i, (key, _) in enumerate(lora_nodes(graph))}
     for order, (key, node) in enumerate(graph.items()):
         kind, data = node["class_type"], node["inputs"]
-        x, y, width, height, output, widget_keys = LAYOUT[key]
+        if key in stack:
+            x, y, width, height = 395, 40 + stack[key] * 190, 350, 156
+            output, widget_keys = "MODEL CLIP", " ".join(LORA_FIELDS)
+        else:
+            x, y, width, height, output, widget_keys = LAYOUT[key]
+            if stack and x >= 410:
+                x += 410
         values = [data[name] for name in widget_keys.split()]
         if key == "8":
             values = snap_values(kind, data)
@@ -53,7 +61,8 @@ def canvas(graph):
         nodes[key] = dict(id=int(key), type=kind, pos=[x,y], size=[width,height], flags={},
                           mode=0, order=order, properties={"Node name for S&R":kind},
                           inputs=[], widgets_values=values,
-                          outputs=[dict(name=output,type=output,slot_index=0,links=[])] if output else [])
+                          outputs=[dict(name=kind_out,type=kind_out,slot_index=i,links=[])
+                                   for i, kind_out in enumerate((output or "").split())])
         if key in ("5","6"):
             nodes[key]["title"] = "Positive" if key=="5" else "Negative"
     for key, node in graph.items():

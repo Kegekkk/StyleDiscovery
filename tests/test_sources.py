@@ -98,6 +98,44 @@ class SourceTests(unittest.TestCase):
             self.assertEqual(self.lib.state()["items"][0]["origin"]["id"],"123")
             self.assertEqual(self.scan(cfg.model_copy(update={"limit":1}),True)["rows"][0]["reason"],"作品已存在")
 
+    @patch("pixiv_source.MIN_INTERVAL", 0)
+    def test_keyword_search(self):
+        word = "青い 空&花"
+        calls = []
+        def respond(req):
+            calls.append(req.url.path)
+            if req.url.path.startswith("/ajax/search/"):
+                self.assertEqual(req.url.path, "/ajax/search/artworks/"+word)
+                self.assertEqual(req.url.params["word"], word)
+                self.assertEqual(req.url.params["mode"], "safe")
+                self.assertEqual(req.url.params["s_mode"], "s_tag_full")
+                row = dict(id="123",title="blue",userName="test",userId="9",illustType=0,
+                           width=160,height=160,xRestrict=0,tags=["sky"])
+                rows = [row,dict(row,id=124,xRestrict=1),dict(row,id=125,illustType=2),
+                        dict(row,id=126,isMasked=True),dict(row,id=127,tags=["R-18"])]
+                if req.url.params["p"]=="2":
+                    rows = [row,dict(row,id=128,tags=["excluded"])]
+                return httpx.Response(200,json={"body":{"illustManga":{"total":7,"data":rows}}})
+            if req.url.path == "/ajax/illust/123":
+                return httpx.Response(200,json={"body":dict(id="123",xRestrict=0,illustType=0,urls={
+                    "original":"https://i.pximg.net/img-original/img/2026/12/22/01/02/03/123_p0.png"})})
+            return httpx.Response(200,headers={"content-type":"image/png"},content=image_bytes())
+        cfg = Source(kind="search",keyword=word,match="exact",min_side=100,per_artist=0,exclude_tags="excluded")
+        with patch("collection_service.PixivSource",lambda:PixivSource(transport=httpx.MockTransport(respond))):
+            result = self.scan(cfg,True)
+            self.assertEqual(result["error"],"")
+            self.assertEqual((result["added"],result["skipped"],len(calls)),(1,1,2))
+            self.assertIn(word,result["folder"])
+            self.assertFalse(self.lib.state()["items"])
+            self.assertEqual(self.scan(cfg)["added"],1)
+            self.assertEqual(self.lib.state()["items"][0]["origin"]["keyword"],word)
+            self.assertEqual(self.scan(cfg,True)["added"],0)
+        with self.assertRaises(ValueError):
+            Source(kind="search",keyword="  ")
+        with PixivSource(transport=httpx.MockTransport(lambda _:httpx.Response(403))) as p:
+            with self.assertRaises(RuntimeError):
+                list(p.search(word,"tag",1))
+
     def test_restrictions(self):
         for code in [302,401,403,429]:
             with PixivSource(transport=httpx.MockTransport(lambda _:httpx.Response(code))) as p:

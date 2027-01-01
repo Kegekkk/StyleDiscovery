@@ -3,7 +3,8 @@
 let redrawWorkflow;
 const shortModel = s=>s.split(/[\\/]/).pop().replace(/\.(safetensors|ckpt|gguf)$/i,'');
 const pidScale = name=>/2x[^/\\]*\.safetensors$/i.test(name)?2:1;
-const describeFlow = s=>(s.pixel_decoder?'PiD '+pidScale(s.pixel_decoder.pid_name)+'× · ':'')+
+const describeFlow = s=>(s.loras?.length?'LoRA × '+s.loras.length+' · ':'')+
+  (s.pixel_decoder?'PiD '+pidScale(s.pixel_decoder.pid_name)+'× · ':'')+
   s.width+' × '+s.height+' · '+s.steps+' 步 · '+s.sampler_name+' · CFG '+s.cfg;
 
 function paintWorkflow(data) {
@@ -31,6 +32,70 @@ window.addEventListener('DOMContentLoaded',()=>{
   const selects=[...form.querySelectorAll('select[name]')];
   const numbers=[...form.querySelectorAll('input[type=number]')];
   let detail=false, catalog, requestId=0;
+
+  const stack=$('loraStack'), add=$('addLora'), loraHint=$('loraHint');
+  function layers() {
+    return [...stack.children].map(row=>({
+      lora_name:row.querySelector('select').value,
+      strength_model:row.querySelector('.modelWeight').valueAsNumber,
+      strength_clip:row.querySelector('.clipWeight').valueAsNumber
+    }));
+  }
+  function updateLayers() {
+    const info=catalog?.loras, rows=[...stack.children];
+    let missing=false;
+    rows.forEach((row,i)=>{
+      row.querySelector('b').textContent=i+1;
+      row.querySelector('.up').disabled=i===0;
+      row.querySelector('.down').disabled=i===rows.length-1;
+      const select=row.querySelector('select');
+      select.title=select.value;
+      const invalid=info && select.value && !info.files.includes(select.value);
+      select.setCustomValidity(invalid?'请重新选择或移除缺失的 LoRA':'');
+      if (invalid) missing=true;
+    });
+    $('loraCount').textContent=rows.length+' / '+(info?.limit||8);
+    add.disabled=!info?.files.length || rows.length>=info.limit;
+    loraHint.classList.toggle('warning',missing);
+    loraHint.textContent=missing?'部分 LoRA 未找到，请重新选择或移除。':
+      !info?'刷新列表后可添加 LoRA。':info.missing?'未加载 LoraLoader 节点。':
+      !info.files.length?'未找到 LoRA，请检查 ComfyUI 的 models/loras 目录。':
+      '从上到下依次加载，请选择与底模兼容的权重。CLIP 为 0 时仅调整模型。';
+  }
+  function appendLayer(layer) {
+    const row=document.createElement('div');
+    row.className='loraRow';
+    row.innerHTML='<b></b><label>LoRA 文件<select required></select></label>'+
+      '<label>模型<input class="modelWeight" type="number" step="any" min="-100" max="100" required></label>'+
+      '<label>CLIP<input class="clipWeight" type="number" step="any" min="-100" max="100" required></label>'+
+      '<div class="row"><button type="button" class="up" aria-label="上移" title="上移">↑</button>'+
+      '<button type="button" class="down" aria-label="下移" title="下移">↓</button>'+
+      '<button type="button" class="remove" aria-label="移除" title="移除">×</button></div>';
+    const select=row.querySelector('select'), files=catalog?.loras?.files||[];
+    const name=layer.lora_name;
+    select.add(new Option('选择 LoRA…',''));
+    if (name && !files.includes(name)) select.add(new Option(name+(catalog?'（未找到）':''),name));
+    for (const value of files) select.add(new Option(value,value));
+    select.value=name;
+    select.onchange=updateLayers;
+    row.querySelector('.modelWeight').value=layer.strength_model;
+    row.querySelector('.clipWeight').value=layer.strength_clip;
+    row.querySelector('.up').onclick=()=>{row.previousElementSibling.before(row);updateLayers();};
+    row.querySelector('.down').onclick=()=>{row.nextElementSibling.after(row);updateLayers();};
+    row.querySelector('.remove').onclick=()=>{row.remove();updateLayers();};
+    stack.append(row);
+    return select;
+  }
+  add.onclick=()=>{
+    const select=appendLayer({lora_name:'',strength_model:1,strength_clip:0});
+    updateLayers();
+    select.focus();
+  };
+  function fillLayers(values) {
+    stack.replaceChildren();
+    for (const layer of values||[]) appendLayer(layer);
+    updateLayers();
+  }
 
   const enabled=$('pidEnabled'), file=$('pidFile'), precision=$('pidPrecision'), hint=$('pidHint');
   $('pidPanel').hidden=!moss;
@@ -107,6 +172,7 @@ window.addEventListener('DOMContentLoaded',()=>{
   function fill(values) {
     for (const control of numbers) control.value=values[control.name];
     enabled.checked=!!values.pixel_decoder;
+    fillLayers(values.loras);
     fillDecoder(values.pixel_decoder);
     renderChoices(values);
   }
@@ -119,6 +185,7 @@ window.addEventListener('DOMContentLoaded',()=>{
       const data=await api('workflow-options');
       if (token!==requestId) return;
       catalog=data;
+      fillLayers(layers());
       renderChoices(selection());
       fillDecoder(enabled.checked?decoder():null);
     } catch (error) {
@@ -164,6 +231,7 @@ window.addEventListener('DOMContentLoaded',()=>{
   form.onsubmit=async e=>{
     e.preventDefault();
     const values=selection();
+    values.loras=layers();
     if (moss && enabled.checked) values.pixel_decoder=decoder();
     for (const control of numbers) values[control.name]=control.valueAsNumber;
     if (detail) {

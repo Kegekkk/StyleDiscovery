@@ -5,7 +5,7 @@ const moss = location.pathname.startsWith('/moss/');
 const apiRoot = moss ? '/moss/api/' : '/api/';
 const workspaceName = moss ? 'Moss' : 'Anima';
 const otherName = moss ? 'Anima' : 'Moss';
-const pageTitle = label => 'Style Discovery · '+workspaceName+' '+label+' v1.5.0';
+const pageTitle = label => 'Style Discovery · '+workspaceName+' '+label+' v1.6.0';
 const paths = {
   person:'M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21a8 7 0 0 1 16 0',
   edit:'M4 20l1-5L17 3l4 4-12 12zM14 6l4 4',
@@ -534,8 +534,9 @@ function showDetail(reset) {
   link.hidden = !source;
   if (source) {
     link.href = source.url;
-    link.textContent = ['Pixiv ↗',item.origin?.rank?'#'+item.origin.rank:''].filter(Boolean).join(' · ');
-    link.title = source.title;
+    const search=item.origin?.mode==='search';
+    link.textContent = ['Pixiv ↗',search?'关键词':item.origin?.rank?'#'+item.origin.rank:''].filter(Boolean).join(' · ');
+    link.title = search?source.title+' · '+item.origin.keyword:source.title;
   }
   $('workflow').hidden = !run?.workflow;
   $('cover').hidden = !run;

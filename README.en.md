@@ -37,6 +37,10 @@ Open **工作流** in the generation panel. Refresh the ComfyUI list and choose 
 
 The gear next to ComfyUI opens connection settings. Test the server URL and local port, save, then run **Stop.cmd** and **Start.cmd**. Both workspaces share this connection. Command-line flags override saved settings for one launch.
 
+### LoRA stacks
+
+Open **生成设置 → 工作流 → 添加 LoRA**. Choose up to eight compatible files from ComfyUI, set model and CLIP strengths independently, and use the arrows to change their order. CLIP defaults to zero. Each gallery has its own stack. Queued jobs, historical rerolls and workflow exports retain their original layers.
+
 ### Optional Flux2 Pixel Decoder for Moss
 
 In the Moss workspace, open **工作流**, enable **Flux2 Pixel Decoder**, select a weight and precision, then save. The switch defaults to off. SnapRef keeps the regular VAE for reference encoding. Only output decoding changes. The 2× variants double both dimensions at decode time, so keep the sampling dimensions unchanged. See the [installation guide and screenshot](docs/setup.md#flux2-pixel-decoder) and [upstream model page](https://huggingface.co/NekoPatsu/Flux2VAE-to-PixelDecoder).
@@ -45,7 +49,7 @@ In the Moss workspace, open **工作流**, enable **Flux2 Pixel Decoder**, selec
 
 In **角色库**, importing files creates one character per file. Open a portrait and use **添加参考图** for more views of the same character. Choose references in the generation panel, adjust each weight, and compare several styles with the same seed. Multi-character mode uses one image per person. Anima supports two people and Moss supports up to seven, with eight total reference images including styles.
 
-Open **素材采集** to scan a local folder or publicly accessible, all-ages Pixiv illustration rankings where permitted. Filter by dimensions, tags and artist, set limits, and preview with **预扫描** before importing with **立即入库**. Optional daily scans require the local server to stay running. Automatic generation uses saved defaults for newly imported items only.
+Open **素材采集** to scan a local folder or publicly accessible, all-ages Pixiv illustrations where permitted. Choose rankings or **Pixiv 关键词** for a keyword search by partial tag, exact tag or title and description. Filter by dimensions, tags and artist, set limits, and preview with **预扫描** before importing with **立即入库**. Optional daily scans require the local server to stay running. Automatic generation uses saved defaults for newly imported items only.
 
 ![Moss reference comparison](docs/preview.png)
 

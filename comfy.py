@@ -5,6 +5,7 @@ import time
 from uuid import uuid4
 
 import httpx
+from preferences import LORA_FIELDS, lora_nodes
 from roles import check_selection, references
 
 
@@ -63,6 +64,9 @@ class Workflow:
             "denoise": ("9", "denoise"), "model": ("1", "unet_name"),
             "adapter": ("8", "adapter"), "fidelity": ("8", "fidelity"),
         }
+        for index, (node, _) in enumerate(lora_nodes(graph), 1):
+            for field in LORA_FIELDS:
+                fields[f"{field}_{index}"] = (node, field)
         if graph.get("14", {}).get("class_type") == "Flux2PixelDecoderLoader":
             fields.update(pid_name=("14", "pid_name"), pid_precision=("14", "precision"))
         moss = graph["8"]["class_type"] == "SnapRefMoss"

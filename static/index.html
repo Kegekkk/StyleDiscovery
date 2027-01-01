@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <script src="/static/theme.js"></script>
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Style Discovery · 画风选片台 v1.5.0</title>
+  <title>Style Discovery · 画风选片台 v1.6.0</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="/static/style.css">
   <link rel="stylesheet" href="/static/characters.css">
@@ -471,7 +471,12 @@
         </div>
         <small id="pidHint" role="status"></small>
       </section>
-      <div class="row prefsSection"><h3>尺寸与采样</h3><span class="spacer"></span>
+        <div class="row prefsSection"><h3>LoRA 堆叠</h3><small id="loraCount"></small><span class="spacer"></span>
+          <button type="button" id="addLora" class="textBtn" disabled><span data-icon="plus"></span>添加 LoRA</button>
+        </div>
+        <div id="loraStack"></div>
+        <small id="loraHint" role="status"></small>
+        <div class="row prefsSection"><h3>尺寸与采样</h3><span class="spacer"></span>
         <button type="button" class="textBtn" id="swapDimensions">宽高互换</button>
       </div>
       <div class="flowGrid">

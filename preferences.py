@@ -19,6 +19,17 @@ CHOICES = ("unet_name", "clip_name", "vae_name", "adapter", "sampler_name", "sch
 PID_LOADER = "Flux2PixelDecoderLoader"
 PID_DECODE = "Flux2PixelDecoderDecode"
 PID_PRECISIONS = ("fp16", "bf16", "fp32")
+LORA_START = 15
+MAX_LORAS = 8
+LORA_FIELDS = ("lora_name", "strength_model", "strength_clip")
+
+
+def lora_nodes(graph):
+    for number in range(LORA_START, LORA_START + MAX_LORAS):
+        node = graph.get(str(number))
+        if not node or node["class_type"] != "LoraLoader":
+            break
+        yield str(number), node["inputs"]
 
 
 def relative_choice(value):
@@ -48,6 +59,18 @@ class PixelDecoder(BaseModel):
         return name
 
 
+class Lora(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True, allow_inf_nan=False)
+    lora_name: str
+    strength_model: float = Field(default=1, ge=-100, le=100)
+    strength_clip: float = Field(default=0, ge=-100, le=100)
+
+    @field_validator("lora_name")
+    @classmethod
+    def validate_name(cls, name):
+        return relative_choice(name)
+
+
 class RenderSettings(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True, allow_inf_nan=False)
     unet_name: str
@@ -63,6 +86,7 @@ class RenderSettings(BaseModel):
     denoise: float = Field(ge=0, le=1)
     fidelity: float = Field(ge=0, le=1)
     pixel_decoder: PixelDecoder | None = None
+    loras: list[Lora] = Field(default_factory=list, max_length=MAX_LORAS)
 
     @field_validator(*CHOICES)
     @classmethod
@@ -86,6 +110,7 @@ def read_widgets(graph, fallback=None):
                   for key, node in WIDGETS.items()}
     if graph.get("10", {}).get("class_type") == PID_DECODE:
         values["pixel_decoder"] = graph["14"]["inputs"].copy()
+    values["loras"] = [{k: inputs[k] for k in LORA_FIELDS} for _, inputs in lora_nodes(graph)]
     return values
 
 
@@ -100,6 +125,21 @@ def configure_graph(template, values):
     for key, node in WIDGETS.items():
         if key in values:
             graph[node]["inputs"][key] = values[key]
+    # Apply both outputs in the same order before SnapRef and prompt encoding.
+    if stack := values.get("loras"):
+        model = graph["8"]["inputs"]["model"]
+        clip = graph["5"]["inputs"]["clip"]
+        for number, layer in enumerate(stack, LORA_START):
+            key = str(number)
+            if key in graph:
+                raise SelectionError(f"模板节点 {key} 已被占用，无法添加 LoRA")
+            graph[key] = {"class_type": "LoraLoader", "inputs": dict(model=model, clip=clip, **layer)}
+            model, clip = [key, 0], [key, 1]
+        graph["8"]["inputs"]["model"] = model
+        if "clip" in graph["8"]["inputs"]:
+            graph["8"]["inputs"]["clip"] = clip
+        for node in ("5", "6"):
+            graph[node]["inputs"]["clip"] = clip
     if decoder := values.get("pixel_decoder"):
         # SnapRef still encodes references with the original VAE at node 3.
         graph["14"] = {"class_type": PID_LOADER, "inputs": decoder.copy()}
@@ -139,7 +179,9 @@ def workflow_choices(template, catalog):
         options[key] = input_options(catalog.get(kind, {}), key) or []
     missing = sorted({node["class_type"] for node in template.values()} - catalog.keys())
     options["vae_name"] = [name for name in options["vae_name"] if not is_pid_file(name)]
-    result = dict(options=options, missing=missing)
+    result = dict(options=options, missing=missing, loras=dict(
+        files=input_options(catalog.get("LoraLoader", {}), "lora_name") or [],
+        missing="LoraLoader" not in catalog, limit=MAX_LORAS))
     if template["8"]["class_type"] == "SnapRefMoss":
         loader = catalog.get(PID_LOADER, {})
         names = input_options(loader, "pid_name") or []
