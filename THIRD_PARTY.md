@@ -12,6 +12,7 @@ Style Discovery 自有代码采用 [Apache-2.0](LICENSE)，与 [ArcAnima/SnapRef
 | [SnapRef v3](https://huggingface.co/0ppxnhximxr/snapref-v3) | Anima 参考适配器 | CircleStone Labs Non-Commercial License v1.2，见[权重声明](https://huggingface.co/0ppxnhximxr/snapref-v3/blob/main/NOTICE.txt) |
 | [MOSS-Image Base](https://huggingface.co/OpenMOSS-Team/MOSS-Image-Base) | Moss 基础模型 | [Comfy-Org 打包仓库](https://huggingface.co/Comfy-Org/MOSS-Image)标注 Apache-2.0 |
 | [SnapRef Moss v4](https://huggingface.co/0ppxnhximxr/SnapRef-Moss-v4) | Moss 参考适配器 | Apache-2.0 |
+| [Flux2 Pixel Decoder](https://huggingface.co/NekoPatsu/Flux2VAE-to-PixelDecoder#license) | Moss 可选出图解码器 | NekoPatsu 的 ComfyUI 节点和 LitePiD 权重采用 MIT。FullPiD 权重沿用上游 FLUX.2 VAE 的许可条款。 |
 | [isnetis](https://huggingface.co/skytnt/anime-seg) | Moss 人物参考的可选抠图组件 | [上游说明](https://github.com/ArcAnima/SnapRef/blob/main/comfyui_nodes/snapref_moss/README.md)标注 Apache-2.0，节点可能在首次使用时下载 |
 
 编码器、VAE 和替代权重请按各自来源核对许可。应用的代码许可不授予模型商用权。使用 Anima 或 SnapRef v3 前，尤其要核对非商业限制。

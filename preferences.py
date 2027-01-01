@@ -1,18 +1,51 @@
 """Editable template inputs and local connection preferences."""
 from copy import deepcopy
 from pathlib import Path
+import re
 import socket
+from typing import Literal
 from urllib.parse import urlsplit
 from uuid import uuid4
 
 import httpx
 from pydantic import BaseModel, ConfigDict, Field, field_validator
+from roles import SelectionError
 
 # Only literal widget inputs are editable. Never accept a client-supplied graph.
 WIDGETS = {"unet_name": "1", "clip_name": "2", "vae_name": "3",
            "width": "7", "height": "7", "adapter": "8", "fidelity": "8",
            "steps": "9", "cfg": "9", "sampler_name": "9", "scheduler": "9", "denoise": "9"}
 CHOICES = ("unet_name", "clip_name", "vae_name", "adapter", "sampler_name", "scheduler")
+PID_LOADER = "Flux2PixelDecoderLoader"
+PID_DECODE = "Flux2PixelDecoderDecode"
+PID_PRECISIONS = ("fp16", "bf16", "fp32")
+
+
+def relative_choice(value):
+    path = value.replace("\\", "/")
+    if (not path.strip() or len(path) > 1024 or path.startswith("/") or ":" in path
+            or ".." in path.split("/") or not path.isprintable()):
+        raise ValueError("请选择有效的文件名或采样选项")
+    return value
+
+
+def is_pid_file(name):
+    # The loader lists every safetensors file under models/vae, including encoders.
+    filename = name.replace("\\", "/").rsplit("/", 1)[-1]
+    return bool(re.fullmatch(r"flux2[-_](?:lite|full)pid.*\.safetensors", filename, re.I))
+
+
+class PixelDecoder(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    pid_name: str
+    precision: Literal["fp16", "bf16", "fp32"] = "fp16"
+
+    @field_validator("pid_name")
+    @classmethod
+    def validate_weight(cls, name):
+        if not is_pid_file(relative_choice(name)):
+            raise ValueError("请选择 Flux2 Pixel Decoder 权重")
+        return name
 
 
 class RenderSettings(BaseModel):
@@ -29,29 +62,49 @@ class RenderSettings(BaseModel):
     scheduler: str
     denoise: float = Field(ge=0, le=1)
     fidelity: float = Field(ge=0, le=1)
+    pixel_decoder: PixelDecoder | None = None
 
     @field_validator(*CHOICES)
     @classmethod
     def validate_choice(cls, value):
-        path = value.replace("\\", "/")
-        if (not path.strip() or len(path) > 1024 or path.startswith("/") or ":" in path
-                or ".." in path.split("/") or not path.isprintable()):
-            raise ValueError("请选择有效的文件名或采样选项")
-        return value
+        return relative_choice(value)
+
+    @field_validator("vae_name")
+    @classmethod
+    def validate_vae(cls, name):
+        if is_pid_file(name):
+            raise ValueError("Pixel Decoder 只能解码，请为参考图选择常规 VAE")
+        return name
 
 
 def read_widgets(graph, fallback=None):
     # Pre-upgrade runs may predate an optional widget such as fidelity.
     if fallback is None:
-        return {key: graph[node]["inputs"][key] for key, node in WIDGETS.items()}
-    return {key: graph.get(node, {}).get("inputs", {}).get(key, fallback[key])
-            for key, node in WIDGETS.items()}
+        values = {key: graph[node]["inputs"][key] for key, node in WIDGETS.items()}
+    else:
+        values = {key: graph.get(node, {}).get("inputs", {}).get(key, fallback[key])
+                  for key, node in WIDGETS.items()}
+    if graph.get("10", {}).get("class_type") == PID_DECODE:
+        values["pixel_decoder"] = graph["14"]["inputs"].copy()
+    return values
+
+
+def check_decoder(template, settings):
+    if settings.get("pixel_decoder") and template["8"]["class_type"] != "SnapRefMoss":
+        raise SelectionError("Flux2 Pixel Decoder 仅适用于 Moss 工作流")
 
 
 def configure_graph(template, values):
+    check_decoder(template, values)
     graph = deepcopy(template)
-    for key, value in values.items():
-        graph[WIDGETS[key]]["inputs"][key] = value
+    for key, node in WIDGETS.items():
+        if key in values:
+            graph[node]["inputs"][key] = values[key]
+    if decoder := values.get("pixel_decoder"):
+        # SnapRef still encodes references with the original VAE at node 3.
+        graph["14"] = {"class_type": PID_LOADER, "inputs": decoder.copy()}
+        graph["10"] = {"class_type": PID_DECODE,
+                       "inputs": {"samples": graph["10"]["inputs"]["samples"], "flux2_pid": ["14", 0]}}
     return graph
 
 
@@ -85,7 +138,17 @@ def workflow_choices(template, catalog):
         kind = template[WIDGETS[key]]["class_type"]
         options[key] = input_options(catalog.get(kind, {}), key) or []
     missing = sorted({node["class_type"] for node in template.values()} - catalog.keys())
-    return dict(options=options, missing=missing)
+    options["vae_name"] = [name for name in options["vae_name"] if not is_pid_file(name)]
+    result = dict(options=options, missing=missing)
+    if template["8"]["class_type"] == "SnapRefMoss":
+        loader = catalog.get(PID_LOADER, {})
+        names = input_options(loader, "pid_name") or []
+        precisions = input_options(loader, "precision") or []
+        result["pixel_decoder"] = dict(
+            missing=[name for name in (PID_LOADER, PID_DECODE) if name not in catalog],
+            files=[name for name in names if is_pid_file(name)],
+            precisions=[p for p in PID_PRECISIONS if p in precisions])
+    return result
 
 
 class Connection(BaseModel):

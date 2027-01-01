@@ -13,7 +13,7 @@ from uuid import uuid4
 
 from PIL import Image, ImageOps
 import prompt_defaults
-from preferences import configure_graph, read_widgets
+from preferences import check_decoder, configure_graph, read_widgets
 from roles import SelectionError, references, check_selection, clear_references
 
 OLD_MOSS_PROMPT = "A single adult woman sitting beside a sunlit cafe window, holding a porcelain teacup. She looks at the viewer with a gentle smile. A small vase of blue flowers stands beside her. Waist-up portrait, warm afternoon light, softly shaded background."
@@ -199,8 +199,9 @@ class Library:
         return self.template_settings | json.loads(row[0])
 
     def set_workflow(self, settings):
+        check_decoder(self.workflow.graph, settings)
         # Unchanged fields continue to follow future template updates.
-        self.setting("workflow_settings", {k: v for k, v in settings.items() if self.template_settings[k] != v})
+        self.setting("workflow_settings", {k: v for k, v in settings.items() if self.template_settings.get(k) != v})
 
     def prepare_endpoint(self, url):
         # An upload path belongs to one ComfyUI instance, including character images.

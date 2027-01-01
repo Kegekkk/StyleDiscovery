@@ -22,6 +22,7 @@ from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1]
 PARAMS = dict(positive="a blue vase, 白瓷", negative="text", seed=9876543210, strength=0.7)
+PID_FILE = r"MOSS-Image\flux2_fullpid_anime2x.safetensors"
 
 
 def png(color):
@@ -53,7 +54,10 @@ class ComfyStub(BaseHTTPRequestHandler):
             self.respond({
                 "UNETLoader": node(unet_name=["Anima/blue.safetensors", "MOSS-Image/green.safetensors"]),
                 "CLIPLoader": node(clip_name=["clip.safetensors"]),
-                "VAELoader": node(vae_name=["vae.safetensors"]),
+                "VAELoader": node(vae_name=["vae.safetensors", PID_FILE]),
+                "Flux2PixelDecoderLoader": node(pid_name=["vae.safetensors", PID_FILE],
+                                                precision=["fp16", "bf16", "fp32"]),
+                "Flux2PixelDecoderDecode": node(samples="LATENT", flux2_pid="FLUX2_PID"),
                 "KSampler": node(sampler_name=["euler", "heun"], scheduler=["simple", "normal"]),
                 "SnapRefSimple": node(adapter=["v3.safetensors"]),
                 "SnapRefMoss": node(adapter=["v4.safetensors"]),
@@ -161,6 +165,60 @@ class TestStyleAPI(unittest.TestCase):
         self.assertIsNone(params.pop("character_id", None))
         self.assertEqual(params.pop("character_strength", 1), 1)
         self.assertEqual(params, expected)
+
+    def test_moss_pixel_decoder_roundtrip(self):
+        def post(path, **data):
+            return self.client.post("/moss/api/"+path, json=data).raise_for_status().json()
+
+        def state():
+            return self.client.get("/moss/api/state").raise_for_status().json()
+
+        opts = self.client.get("/moss/api/workflow-options").json()
+        self.assertEqual(opts["pixel_decoder"], dict(files=[PID_FILE],precisions=["fp16","bf16","fp32"],missing=[]))
+        self.assertEqual(opts["options"]["vae_name"], ["vae.safetensors"])
+        self.assertNotIn("pixel_decoder", self.client.get("/api/workflow-options").json())
+        original = state()["workflow_settings"]
+        pid = dict(pid_name=PID_FILE, precision="bf16")
+        custom = dict(original,pixel_decoder=pid)
+        bad = [dict(custom,vae_name=PID_FILE), dict(custom,pixel_decoder=dict(pid,precision="int8")),
+               dict(custom,pixel_decoder=dict(pid,pid_name="vae.safetensors")),
+               dict(custom,pixel_decoder=dict(pid,pid_name="../"+PID_FILE))]
+        for settings in bad:
+            self.assertEqual(self.client.post("/moss/api/workflow-settings",json=settings).status_code,422)
+        self.assertEqual(self.client.post("/api/workflow-settings",json=custom).status_code,422)
+        post("workflow-settings",**custom)
+        self.stop_app(self.proc)
+        self.start_app()
+        self.assertEqual(state()["workflow_settings"],custom)
+        iid, = self.client.post("/moss/api/import",files={"files": ("style.png",png("red"))}).json()["added"]
+        post("pause",paused=True)
+        first, = post("generate",ids=[iid],params=PARAMS)["queued"]
+        post("workflow-settings",**original)
+        post("pause",paused=False)
+        self.wait_for(lambda s:s["other_jobs"]==0)
+        run = state()["items"][0]["runs"][0]
+        self.assertEqual(run["workflow_settings"],custom)
+        path = run["workflow"]
+        graph = self.client.get(path).json()
+        self.assertEqual(graph["14"],dict(class_type="Flux2PixelDecoderLoader",inputs=pid))
+        self.assertEqual(graph["10"],dict(class_type="Flux2PixelDecoderDecode",
+                                         inputs=dict(samples=["9",0],flux2_pid=["14",0])))
+        self.assertEqual(graph["8"]["inputs"]["vae"],["3",0])
+        self.assertEqual(graph["11"]["inputs"]["images"],["10",0])
+        doc = self.client.get(path+"/canvas").json()
+        self.assertIn([14,0,10,1,"FLUX2_PID"],[link[1:] for link in doc["links"]])
+        self.assertEqual(next(n for n in doc["nodes"] if n["id"]==14)["widgets_values"],[PID_FILE,"bf16"])
+        tokens = {"pid_name":"WEIGHT","pid_precision":"PRECISION"}
+        exported = self.client.post(path+"/export",json=dict(placeholders=tokens)).json()
+        self.assertEqual(exported["14"]["inputs"],dict(pid_name="WEIGHT",precision="PRECISION"))
+        post("reroll",targets=[dict(id=iid,run=first)],count=1)
+        self.wait_for(lambda s:s["other_jobs"]==0)
+        self.assertEqual(self.stub.prompts[-1]["14"]["inputs"],pid)
+        post("generate",ids=[iid],params=PARAMS)
+        self.wait_for(lambda s:s["other_jobs"]==0)
+        self.assertNotIn("14",self.stub.prompts[-1])
+        self.assertEqual(self.stub.prompts[-1]["10"]["class_type"],"VAEDecode")
+        self.assertEqual(state()["workflow_settings"],original)
 
     def test_workflow_selection_and_queue_snapshot(self):
         original = self.state()["workflow_settings"]

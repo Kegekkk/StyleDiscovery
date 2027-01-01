@@ -1,4 +1,4 @@
-# Style Discovery · 使用手册 v1.3.0
+# Style Discovery · 使用手册 v1.4.0
 
 [返回首页](../README.md) · [安装与排错](setup.md) · [第三方许可](../THIRD_PARTY.md)
 
@@ -11,6 +11,12 @@
 在详情的「重抽参数」下方点击模型摘要，可修改本次单张生成、批量重抽或场景复测的工作流。切换到另一条历史记录会载入该记录的参数。「载入本库设置」可切回当前库保存的模型与采样参数。
 
 「连接设置」由两库共用。更换 ComfyUI 地址前请结束采集并清空两库待执行的任务。配置保存在当前数据目录的 `connection.json` 中。命令行的 `--comfy-url` 和 `--port` 临时覆盖相应设置。切换服务器后旧工作流引用的输入文件仍在原服务器，新任务会按需上传参考图。
+
+## Moss 像素解码
+
+[Flux2 Pixel Decoder](setup.md#flux2-pixel-decoder) 默认关闭。开启后节点 14 加载解码权重，节点 10 将采样结果解码为图像。SnapRef 仍连接节点 3，预览仍从节点 11 读取。历史重抽沿用对应记录的解码方式，关闭后的新任务不会载入像素解码器。
+
+Moss 的 `workflow_settings` 可传入 `"pixel_decoder": {"pid_name":"MOSS-Image/flux2_fullpid_anime2x.safetensors","precision":"fp16"}`。文件名以 `GET /moss/api/workflow-options` 返回的 `pixel_decoder.files` 为准。完整设置中省略该字段或设为 `null` 即关闭。导出占位符模板时可分别选择 `pid_name`、`pid_precision`。
 
 ## 批量重抽
 

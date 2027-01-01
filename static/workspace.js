@@ -31,6 +31,7 @@ const openExport = (() => {
     positive:'正向提示词', negative:'负向提示词', width:'宽度', height:'高度',
     seed:'种子', steps:'采样步数', cfg:'CFG', sampler:'采样器', scheduler:'调度器', denoise:'降噪',
     model:'基础模型', adapter:'SnapRef 权重', fidelity:'保真度', style:'画风参考图',
+    pid_name:'像素解码器', pid_precision:'解码精度',
     strength:'画风强度', character:'角色参考图', character_strength:'角色强度'
   };
   const formats = {raw:x=>x, braces:x=>'{{'+x+'}}', dollar:x=>'$'+'{'+x+'}', percent:x=>'%'+x+'%'};

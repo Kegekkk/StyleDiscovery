@@ -16,6 +16,19 @@
 2. 从 [MOSS-Image](https://huggingface.co/Comfy-Org/MOSS-Image/tree/main) 获取 BF16 基础模型、量化文本编码器与小 VAE，从上述 Moss v4 发布页下载默认的 FP32 适配器。模板不需要 DMD LoRA。
 3. 按下表放置，重启 ComfyUI，检查 `SnapRefMoss`、`EmptyFlux2LatentImage` 和 `SkipLayerGuidanceDiTSimple`。若缺少独立角色或画风强度，请更新 Moss 节点。自动抠图的可选依赖安装在 **ComfyUI 的 Python 环境** 中。
 
+## Flux2 Pixel Decoder
+
+此项只适用于 Moss。需要解码器时再安装，原有的 Moss 工作流可以独立运行。
+
+1. 从 [NekoPatsu 的模型仓库](https://huggingface.co/NekoPatsu/Flux2VAE-to-PixelDecoder/tree/main) 下载 `comfyui-flux2-pixel-decoder.zip`，解压到 `ComfyUI/custom_nodes/comfyui-flux2-pixel-decoder/`。确认该目录下直接包含 `__init__.py` 和 `nodes.py`。
+2. 将 `flux2_litepid*.safetensors` 或 `flux2_fullpid*.safetensors` 放入 `ComfyUI/models/vae/` 或它的子目录，保留原始文件名。重启 ComfyUI。
+3. 在选片台切到 Moss，点「工作流 → 刷新列表」。勾选 **Flux2 Pixel Decoder**，选择权重和精度。默认使用 FP16，也可选 BF16 或 FP32。上方的 VAE 仍应选常规编码器，例如 `flux2-vae_small.safetensors`。
+4. 点击「保存工作流」。如只想对一张历史成图试用，打开其详情，在重抽工作流中启用即可。关闭开关后会恢复普通 VAE 解码。
+
+![Moss 工作流面板中启用 Flux2 Pixel Decoder，选择 anime2x 和 FP16](moss-decoder.png)
+
+如开关不可用，请检查 `Flux2PixelDecoderLoader` 和 `Flux2PixelDecoderDecode` 两个节点是否加载成功，以及权重是否出现在加载节点的下拉框中。界面会将识别出的解码权重从常规 VAE 列表中分离。若历史文件已移除，请重新选择权重或关闭开关。
+
 ## 默认目录
 
 以下均为相对 `ComfyUI/models/` 的路径。大小写和子目录应与 ComfyUI 下拉框一致。

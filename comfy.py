@@ -63,6 +63,8 @@ class Workflow:
             "denoise": ("9", "denoise"), "model": ("1", "unet_name"),
             "adapter": ("8", "adapter"), "fidelity": ("8", "fidelity"),
         }
+        if graph.get("14", {}).get("class_type") == "Flux2PixelDecoderLoader":
+            fields.update(pid_name=("14", "pid_name"), pid_precision=("14", "precision"))
         moss = graph["8"]["class_type"] == "SnapRefMoss"
         snap = graph["8"]["inputs"]
         roles = snap.get("mix_roles","").split(",")
@@ -144,7 +146,7 @@ class Execution:
         node = str(data.get("node"))
         if kind == "executing":
             self.stage = {"5":"encoding", "6":"encoding", "8":"reference", "9":"sampling",
-                          "10":"decoding", "11":"saving", "None":"saving"}.get(node, "running")
+                          "14":"decoding", "10":"decoding", "11":"saving", "None":"saving"}.get(node, "running")
         if kind == "progress" and node == "9":
             value, total = data.get("value"), data.get("max")
             if type(value) is not int or type(total) is not int or not 0 < value <= total:

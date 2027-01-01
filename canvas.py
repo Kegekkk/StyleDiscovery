@@ -12,6 +12,7 @@ LAYOUT = {
     "8": (410, 40, 430, 950, "MODEL", ""),
     "12": (930, 40, 360, 110, "MODEL", "lora_name strength_model"),
     "13": (1370, 40, 330, 160, "MODEL", "double_layers single_layers start_percent end_percent"),
+    "14": (1790, 40, 430, 110, "FLUX2_PID", "pid_name precision"),
     "9": (1370, 360, 330, 460, "LATENT", "seed steps cfg sampler_name scheduler denoise"),
     "10": (1790, 360, 240, 90, "IMAGE", ""),
     "11": (1790, 550, 430, 480, None, ""),

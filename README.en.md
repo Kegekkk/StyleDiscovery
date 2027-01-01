@@ -31,6 +31,10 @@ Open **工作流** in the generation panel. Refresh the ComfyUI list and choose 
 
 The gear next to ComfyUI opens connection settings. Test the server URL and local port, save, then run **Stop.cmd** and **Start.cmd**. Both workspaces share this connection. Command-line flags override saved settings for one launch.
 
+### Optional Flux2 Pixel Decoder for Moss
+
+In the Moss workspace, open **工作流**, enable **Flux2 Pixel Decoder**, select a weight and precision, then save. The switch defaults to off. SnapRef keeps the regular VAE for reference encoding. Only output decoding changes. The 2× variants double both dimensions at decode time, so keep the sampling dimensions unchanged. See the [installation guide and screenshot](docs/setup.md#flux2-pixel-decoder) and [upstream model page](https://huggingface.co/NekoPatsu/Flux2VAE-to-PixelDecoder).
+
 ## Character references and bulk import
 
 In **角色库**, importing files creates one character per file. Open a portrait and use **添加参考图** for more views of the same character. Choose references in the generation panel, adjust each weight, and compare several styles with the same seed. Multi-character mode uses one image per person. Anima supports two people and Moss supports up to seven, with eight total reference images including styles.

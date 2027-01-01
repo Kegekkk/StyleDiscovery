@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <script src="/static/theme.js"></script>
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Style Discovery · 画风选片台 v1.3.0</title>
+  <title>Style Discovery · 画风选片台 v1.4.0</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="/static/style.css">
   <link rel="stylesheet" href="/static/characters.css">
@@ -462,6 +462,14 @@
         <label>保真度 · Fidelity<input type="number" name="fidelity" min="0" max="1" step="any" required></label>
       </div>
       <small id="catalogStatus" role="status"></small>
+      <section id="pidPanel" hidden>
+        <label class="row"><input type="checkbox" id="pidEnabled" aria-controls="pidOptions">Flux2 Pixel Decoder</label>
+        <div id="pidOptions" hidden>
+          <label>解码权重<select id="pidFile" required disabled></select></label>
+          <label>精度<select id="pidPrecision" required disabled></select></label>
+        </div>
+        <small id="pidHint" role="status"></small>
+      </section>
       <div class="row prefsSection"><h3>尺寸与采样</h3><span class="spacer"></span>
         <button type="button" class="textBtn" id="swapDimensions">宽高互换</button>
       </div>

@@ -129,3 +129,12 @@ test('filter base models by filename or folder without hiding custom names in th
   assert.deepEqual(filter(names,true),names.slice(2,4));
   assert.equal(names.length,6);
 });
+
+test('Pixel Decoder hints distinguish 1x and 2x files, ignoring parent folders',()=>{
+  const source=readFileSync(path.join(__dirname,'../static/settings.js'),'utf8');
+  const scale=vm.runInNewContext(source+'\n;pidScale',{window:{addEventListener(){}}});
+  assert.equal(scale('models/flux2_litepid_sharp.safetensors'),1);
+  assert.equal(scale('2x\\flux2_fullpid.safetensors'),1);
+  assert.equal(scale('MOSS-Image\\flux2_fullpid_anime2x.safetensors'),2);
+  assert.equal(scale('flux2_litepid_real2X.safetensors'),2);
+});

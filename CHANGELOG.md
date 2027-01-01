@@ -1,5 +1,11 @@
 # 更新日志
 
+## v1.4.0 · Moss 可选像素解码
+
+- 增加 Flux2 Pixel Decoder 开关、权重与精度选择，并按文件名提示预计输出尺寸。默认使用原有 VAE 解码。
+- 参考图仍由原 VAE 编码。队列、历史重抽、API JSON、占位符与可编辑画布保留所选解码方式。
+- 新增[安装说明和面板截图](docs/setup.md#flux2-pixel-decoder)。
+
 ## v1.3.0 · 模型与工作流设置
 
 - 从 ComfyUI 加载底模、CLIP、VAE、SnapRef 适配器、采样器和调度器。Anima 与 Moss 分别保存选择。

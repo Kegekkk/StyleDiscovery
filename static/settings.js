@@ -2,13 +2,15 @@
 
 let redrawWorkflow;
 const shortModel = s=>s.split(/[\\/]/).pop().replace(/\.(safetensors|ckpt|gguf)$/i,'');
-const describeFlow = s=>s.width+' × '+s.height+' · '+s.steps+' 步 · '+s.sampler_name+' · CFG '+s.cfg;
+const pidScale = name=>/2x[^/\\]*\.safetensors$/i.test(name)?2:1;
+const describeFlow = s=>(s.pixel_decoder?'PiD '+pidScale(s.pixel_decoder.pid_name)+'× · ':'')+
+  s.width+' × '+s.height+' · '+s.steps+' 步 · '+s.sampler_name+' · CFG '+s.cfg;
 
 function paintWorkflow(data) {
   const s=data.workflow_settings;
   $('model').textContent=shortModel(data.model);
   $('modelSummary').textContent=s?describeFlow(s):'重启选片台以使用新设置';
-  $('modelInfo').title=[data.model,data.adapter,data.device,'编辑模型与工作流'].join('\n');
+  $('modelInfo').title=[data.model,data.adapter,s?.pixel_decoder?.pid_name,data.device,'编辑模型与工作流'].filter(Boolean).join('\n');
 }
 function setRedrawWorkflow(s) {
   redrawWorkflow=s;
@@ -26,9 +28,49 @@ function modelsForWorkspace(files, isMoss) {
 window.addEventListener('DOMContentLoaded',()=>{
   const dialog=$('flowDialog'), form=$('flowForm'), controls=form.elements;
   const all=$('allModels'), status=$('catalogStatus');
-  const selects=[...form.querySelectorAll('select')];
+  const selects=[...form.querySelectorAll('select[name]')];
   const numbers=[...form.querySelectorAll('input[type=number]')];
   let detail=false, catalog, requestId=0;
+
+  const enabled=$('pidEnabled'), file=$('pidFile'), precision=$('pidPrecision'), hint=$('pidHint');
+  $('pidPanel').hidden=!moss;
+  function updateDecoder() {
+    if (!moss) return;
+    const info=catalog?.pixel_decoder;
+    let issue='';
+    if (!info) issue=$('refreshModels').disabled?'正在检测解码器…':'未读取到解码器，请检查连接并刷新。';
+    else if (info.missing.length) issue='未安装或未加载节点 · '+info.missing.join('、');
+    else if (!info.files.length) issue='未找到解码权重，请将 flux2_litepid 或 flux2_fullpid 权重放在 models/vae 下。';
+    else if (!info.precisions.length) issue='当前节点未提供支持的精度，请检查版本。';
+    enabled.disabled=!enabled.checked && !!issue;
+    $('pidOptions').hidden=!enabled.checked;
+    file.disabled=precision.disabled=!enabled.checked;
+    if (!issue && enabled.checked && (!info.files.includes(file.value) || !info.precisions.includes(precision.value)))
+      issue='之前的解码权重或精度不可用，请重新选择或关闭像素解码。';
+    file.setCustomValidity(enabled.checked && catalog && issue?issue:'');
+    hint.classList.toggle('warning',!!issue && enabled.checked);
+    const scale=pidScale(file.value);
+    const w=controls.width.valueAsNumber, h=controls.height.valueAsNumber;
+    const size=w>0 && h>0?'预计输出 '+w*scale+' × '+h*scale+'。':'';
+    hint.textContent=issue || (enabled.checked?size+'仅替换出图解码，参考图仍用上方 VAE 编码。':'关闭时使用常规 VAE 解码。');
+  }
+  function fillDecoder(current) {
+    if (!moss) return;
+    const info=catalog?.pixel_decoder;
+    function options(select, choices, value) {
+      const list=value && !choices.includes(value)?[value,...choices]:choices;
+      select.replaceChildren(...list.map(v=>new Option(v+(info&&!choices.includes(v)?'（未找到）':''),v)));
+      if (value) select.value=value;
+      select.title=select.value;
+    }
+    options(file,info?.files||[],current?.pid_name);
+    options(precision,info?.precisions||[],current?.precision);
+    updateDecoder();
+  }
+  const decoder=()=>({pid_name:file.value, precision:precision.value});
+  enabled.onchange=precision.onchange=updateDecoder;
+  file.onchange=()=>{file.title=file.value;updateDecoder();};
+  controls.width.oninput=controls.height.oninput=updateDecoder;
 
   function renderChoices(current) {
     const options=catalog?.options||{};
@@ -64,6 +106,8 @@ window.addEventListener('DOMContentLoaded',()=>{
   }
   function fill(values) {
     for (const control of numbers) control.value=values[control.name];
+    enabled.checked=!!values.pixel_decoder;
+    fillDecoder(values.pixel_decoder);
     renderChoices(values);
   }
   async function refreshCatalog() {
@@ -76,12 +120,16 @@ window.addEventListener('DOMContentLoaded',()=>{
       if (token!==requestId) return;
       catalog=data;
       renderChoices(selection());
+      fillDecoder(enabled.checked?decoder():null);
     } catch (error) {
       if (token!==requestId) return;
       status.classList.add('warning');
       status.textContent=error.message+'。已保留当前选项，仍可编辑数值。';
     } finally {
-      if (token===requestId) $('refreshModels').disabled=false;
+      if (token===requestId) {
+        $('refreshModels').disabled=false;
+        updateDecoder();
+      }
     }
   }
   function open(isDetail) {
@@ -110,11 +158,13 @@ window.addEventListener('DOMContentLoaded',()=>{
   $('swapDimensions').onclick=()=>{
     const {width,height}=controls;
     [width.value,height.value]=[height.value,width.value];
+    updateDecoder();
   };
   dialog.onclose=()=>{requestId++;};
   form.onsubmit=async e=>{
     e.preventDefault();
     const values=selection();
+    if (moss && enabled.checked) values.pixel_decoder=decoder();
     for (const control of numbers) values[control.name]=control.valueAsNumber;
     if (detail) {
       setRedrawWorkflow(values);

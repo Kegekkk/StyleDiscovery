@@ -31,6 +31,12 @@ dialog.prefs{width:min(94vw,636px);overflow:hidden}
 .flowAll input{margin:0;accent-color:var(--accent)}
 .prefsBody>small{display:block;margin-top:11px}
 .prefs .warning{color:var(--danger)}
+#pidPanel{border-top:1px solid var(--line);margin-top:14px;padding-top:14px}
+#pidPanel>label{display:flex;cursor:pointer;gap:8px;color:var(--ink);font-size:14px}
+#pidEnabled{width:16px;height:16px;margin:0;accent-color:var(--accent)}
+#pidOptions{display:grid;grid-template-columns:minmax(0,1fr) 100px;gap:12px;margin-top:10px}
+#pidHint{display:block;margin-top:6px;overflow-wrap:anywhere}
+@media(max-width:500px){#pidOptions{grid-template-columns:minmax(0,1fr)}}
 #connectionForm label+small{margin:6px 0 18px}
 #currentConnection{padding:10px 12px;background:var(--soft);border-radius:9px;font-size:12px;margin-bottom:16px;overflow-wrap:anywhere}
 #probeStatus{overflow-wrap:anywhere}
