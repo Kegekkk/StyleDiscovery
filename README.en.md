@@ -10,6 +10,12 @@ Compare reference styles in ComfyUI while keeping the prompt, seed and strength 
 
 Anima and MOSS-Image have separate galleries and generation settings. They share a character library and one serial GPU queue. Combine up to seven styles with character references, with a maximum of eight images per job.
 
+## Install with a local agent
+
+> Install and start the latest release of https://github.com/Kegekkk/StyleDiscovery using AGENTS.md. Reuse my ComfyUI installation and models. Configure one available workspace, ask before downloading large weights, verify the installation and give me the local URL.
+
+With Python 3.11+, run `python -B agent_setup.py --install --json` from the project root to install dependencies in .venv and inspect the environment. [Agent guide](AGENTS.md) · [Check options](docs/setup.md#agent-安装助手)
+
 ## Quick start on Windows
 
 1. Install Python 3.11, extract this project and run **Install.cmd**. It creates a local virtual environment. No Node.js installation is needed to run the app.

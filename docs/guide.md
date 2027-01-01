@@ -1,4 +1,4 @@
-# Style Discovery · 使用手册 v1.4.1
+# Style Discovery · 使用手册 v1.5.0
 
 [返回首页](../README.md) · [安装与排错](setup.md) · [第三方许可](../THIRD_PARTY.md)
 

@@ -44,6 +44,31 @@
 
 通常无需手改 JSON。在「生成设置 → 工作流」直接选择 ComfyUI 返回的文件名即可。若要改用更新过的模板，点击「恢复模板」并保存。
 
+## Agent 安装助手
+
+首次运行用 Python 3.11+。安装脚本只在项目的 .venv 安装 Python 依赖，ComfyUI、节点和权重请另行准备。已有可用虚拟环境时跳过第一行。其他系统把下文解释器路径换成 `.venv/bin/python`。
+
+```powershell
+python -B agent_setup.py --install --json
+.\.venv\Scripts\python.exe -B agent_setup.py --json
+.\.venv\Scripts\python.exe -B agent_setup.py --workspace anima --apply --json
+.\.venv\Scripts\python.exe -B server.py --open
+# 服务启动后，另开终端执行
+.\.venv\Scripts\python.exe -B agent_setup.py --workspace anima --verify --json
+```
+
+默认只检查。脚本从已运行的选片台、保存的连接、可识别的本机 ComfyUI Python 进程或默认端口 8188 获取地址。指定 `--comfy-url` 优先。检查常用目录、COMFYUI_HOME、`--comfy-dir` 以及可见的 Python 进程路径，不扫描全盘。路径和显卡信息仅供参考，可能识别不到便携版或特殊启动器。模型列表以 ComfyUI 接口为准。
+
+| 选项 | 作用 |
+| --- | --- |
+| `--workspace auto` | 默认检查两库，有一套可用即可。可改为 anima、moss 或要求两套的 all。 |
+| `--data` / `--port` | 指定选片台数据目录或端口。端口冲突时查看 suggested_port。 |
+| `--apply` | 停服备份后使用。保存连接并为通过检查的库修正同名模型路径。建议指定单库。已有采样参数和模板保留，图库初始化可能执行正常版本迁移。 |
+| `--verify` | 同时验证运行中的连接与两个画风库接口，不上传图片、不提交任务。 |
+| `--json` | 单行 JSON 便于脚本读取。退出码 0 表示所需检查通过，1 表示工作流待处理，2 表示环境、连接或端口异常。 |
+
+检查会读取已保存的工作流。若有多个同名候选或权重改过名，请手选。只有 ComfyUI 提供的文件名和节点可被检查，实际兼容性和显存需求仍需试跑。详细流程见 [AGENTS.md](../AGENTS.md)。
+
 ## 检查安装
 
 在项目目录运行下列命令。只检查一套时传入 `anima` 或 `moss`，省略参数会检查两套。

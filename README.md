@@ -17,6 +17,14 @@
 - **组合参考**　两个模型共用角色库，支持同一角色多图、多人参考和 2 至 7 张画风融合。角色图与画风图合计最多 8 张。
 - **继续创作**　导出 API JSON、带占位符的模板或可编辑画布。两库共用一个串行生成队列。
 
+## 让本机 AI 助手安装
+
+把下面这段话发给能联网、读写本机文件和运行终端的 Agent。
+
+> 请帮我安装并启动 https://github.com/Kegekkk/StyleDiscovery 的最新正式版。请按仓库 AGENTS.md 操作，复用已有 ComfyUI 和模型，配好 Anima 或 Moss 其中一套即可。下载大模型前先问我。完成自检后告诉我打开地址和日常启动方式。
+
+也可在项目根目录用 Python 3.11+ 运行 `python -B agent_setup.py --install --json`，安装项目依赖并检查环境。[检查报告和参数](docs/setup.md#agent-安装助手) · [Agent 安装指南](AGENTS.md)
+
 ## Windows 快速开始
 
 1. 安装 [Python](https://www.python.org/downloads/)（推荐 3.11），下载并解压本项目。首次运行双击 **Install.cmd**，它会在项目的 `.venv` 中安装依赖。日常运行无需 Node.js。

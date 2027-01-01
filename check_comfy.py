@@ -4,14 +4,15 @@ import json
 from pathlib import Path
 
 import httpx
-from preferences import Connection, fetch_catalog, input_options
+from preferences import (CHOICES, Connection, RenderSettings, configure_graph, fetch_catalog,
+                         input_options, read_widgets, workflow_choices)
 
 ROOT = Path(__file__).resolve().parent
 TEMPLATES = {"anima": "workflow.json", "moss": "workflow.moss.json"}
 FILES = ("unet_name", "clip_name", "vae_name", "adapter")
 
 
-def inspect_workflow(graph, catalog):
+def inspect_workflow(graph, catalog, fields=FILES):
     issues = []
     for name in dict.fromkeys(node["class_type"] for node in graph.values()):
         if name not in catalog:
@@ -22,7 +23,7 @@ def inspect_workflow(graph, catalog):
             continue
         spec = catalog[name]["input"]
         inputs = {**spec.get("required", {}), **spec.get("optional", {})}
-        for key in FILES:
+        for key in fields:
             if key not in node["inputs"]:
                 continue
             value = node["inputs"][key]
@@ -31,7 +32,7 @@ def inspect_workflow(graph, catalog):
                 issues.append(f"{name}.{key} 无可用文件列表，请手动核对 {value}")
             elif value not in options:
                 matched = next((p for p in options if p.replace("\\", "/") == value.replace("\\", "/")), None)
-                hint = f"（请在模板中改成 {matched}）" if matched else ""
+                hint = f"（可在工作流设置中选择 {matched}）" if matched else ""
                 issues.append(f"{name}.{key} 找不到 {value}{hint}")
         if name in ("SnapRefMoss", "SnapRefSimple"):
             required = {"mix_roles", "mode", "reference_2"}
@@ -40,6 +41,58 @@ def inspect_workflow(graph, catalog):
             for field in sorted(required - inputs.keys()):
                 issues.append(f"{name} 缺少 {field}，请检查节点版本")
     return issues
+
+
+# Download pages from docs/setup.md. A missing file may already exist under a
+# custom name, so these are references, never automatic downloads.
+SOURCES = {
+    "anima": ("https://huggingface.co/circlestone-labs/Anima/tree/main/split_files",
+              "https://huggingface.co/0ppxnhximxr/snapref-v3/tree/main",
+              "https://github.com/ArcAnima/SnapRef"),
+    "moss": ("https://huggingface.co/Comfy-Org/MOSS-Image/tree/main",
+             "https://huggingface.co/0ppxnhximxr/SnapRef-Moss-v4/tree/main",
+             "https://github.com/ArcAnima/SnapRef/blob/main/comfyui_nodes/snapref_moss/README.md"),
+}
+DECODER_SOURCE = "https://huggingface.co/NekoPatsu/Flux2VAE-to-PixelDecoder"
+
+
+def file_matches(value, options):
+    """Prefer exact path, then normalized path, then an unambiguous basename."""
+    if value in options:
+        return [value]
+    def normalize(name):
+        return name.replace("\\", "/").casefold()
+    names = sorted(set(options))
+    path = normalize(value)
+    return ([n for n in names if normalize(n) == path] or
+            [n for n in names if normalize(n).split("/")[-1] == path.split("/")[-1]])
+
+
+def plan_workflow(key, template, saved, catalog):
+    """Compute a patch, never guess an architecture from a partial filename."""
+    base, adapter, snapref = SOURCES[key]
+    options = workflow_choices(template, catalog)
+    settings = RenderSettings.model_validate(read_widgets(template) | saved).model_dump()
+    changes, unresolved, links = {}, {}, {}
+    for field in FILES:
+        choices = file_matches(settings[field], options["options"][field])
+        if len(choices) != 1:
+            unresolved[field] = dict(expected=settings[field], matches=choices)
+            links[field] = adapter if field == "adapter" else base
+        elif choices[0] != settings[field]:
+            changes[field] = choices[0]
+    proposed = RenderSettings.model_validate(settings | changes).model_dump()
+    graph = configure_graph(template, proposed)
+    fields = (*CHOICES, "pid_name", "precision")
+    issues = inspect_workflow(graph, catalog, fields)
+    if any("SnapRef" in issue for issue in issues):
+        links["SnapRef"] = snapref
+    if any("Flux2PixelDecoder" in issue for issue in issues):
+        links["pixel_decoder"] = DECODER_SOURCE
+    if options["missing"]:
+        links["ComfyUI"] = "https://github.com/Comfy-Org/ComfyUI"
+    return dict(ready=not (issues or unresolved), files={k: settings[k] for k in FILES},
+                changes=changes, unresolved=unresolved, issues=issues, sources=links)
 
 
 def main():
