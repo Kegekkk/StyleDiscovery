@@ -107,7 +107,8 @@ class Library:
                     UNIQUE(character_id,file))""")
             migrations = {
                 "items": {"cover": "INTEGER", "origin": "TEXT", "dhash": "TEXT",
-                          "display_name": "TEXT", "blend_digest": "TEXT"},
+                          "display_name": "TEXT", "blend_digest": "TEXT", "recommendation": "TEXT",
+                          "card_preview": "TEXT"},
                 "runs": {"character_id": "INTEGER" if characters else "INTEGER REFERENCES characters(id)", "character_name": "TEXT",
                          "batch": "TEXT", "scene": "TEXT", "scene_index": "INTEGER", "elapsed": "REAL"}
             }
@@ -202,6 +203,25 @@ class Library:
         check_decoder(self.workflow.graph, settings)
         # Unchanged fields continue to follow future template updates.
         self.setting("workflow_settings", {k: v for k, v in settings.items() if self.template_settings.get(k) != v})
+
+    def set_recommendation(self, item, recipe):
+        if recipe:
+            check_decoder(self.workflow.graph, recipe["workflow_settings"])
+        with self.connect() as db:
+            if not db.execute("UPDATE items SET recommendation=? WHERE id=?",
+                              (json.dumps(recipe) if recipe else None, item)).rowcount:
+                raise LookupError("画风不存在")
+
+    @staticmethod
+    def recommended_params(db, item, params):
+        row = db.execute("SELECT recommendation FROM items WHERE id=?", (item,)).fetchone()
+        if not row:
+            raise LookupError("画风不存在")
+        if not row[0]:
+            return params
+        # Shared prompts, character references and seeds always belong to this batch.
+        recipe = json.loads(row[0])
+        return dict(params, strength=recipe["strength"], workflow_settings=recipe["workflow_settings"])
 
     def prepare_endpoint(self, url):
         # An upload path belongs to one ComfyUI instance, including character images.
@@ -315,6 +335,8 @@ class Library:
                     for schema in schemas:
                         db.execute(f"UPDATE {schema}runs SET character_id=NULL WHERE character_id IN ({marks})", ids)
                 else:
+                    files.update(r[0] for r in db.execute(
+                        f"SELECT card_preview FROM items WHERE id IN ({marks}) AND card_preview IS NOT NULL", ids))
                     runs = [r[0] for r in db.execute(f"SELECT id FROM runs WHERE item IN ({marks})", ids)]
                     if runs:
                         retired.append(("runs", max(runs)))
@@ -344,7 +366,7 @@ class Library:
         return dict(deleted=len(ids), remaining=remaining)
 
     def add(self, name, content, *, character=False, origin=None, dhash=None, generate=None,
-            display_name=None, attach_to=None):
+            display_name=None, attach_to=None, recommendation=None, card_preview=None, source_digest=None):
         if character and self.roles is not self:
             return self.roles.add(name, content, character=True, attach_to=attach_to)
         # The two libraries deduplicate independently but share immutable image files.
@@ -363,6 +385,9 @@ class Library:
                 row = db.execute(f"SELECT id FROM {table} WHERE file GLOB ?", (digest + ".*",)).fetchone()
             if not character and not row:
                 row = db.execute("SELECT id FROM items WHERE blend_digest=?", (digest,)).fetchone()
+            if source_digest and not row:
+                row = db.execute("SELECT id FROM items WHERE file GLOB ? OR blend_digest=?",
+                                 (source_digest + ".*", source_digest)).fetchone()
             if row:
                 return "duplicates", row[0]
             thumb = self.media / (digest + ".thumb.jpg")
@@ -384,6 +409,13 @@ class Library:
                                 (self._next_id(db, table), name, filename))
             if display_name:
                 db.execute("UPDATE items SET display_name=? WHERE id=?", (display_name, cursor.lastrowid))
+            if recommendation:
+                db.execute("UPDATE items SET recommendation=? WHERE id=?",
+                           (json.dumps(recommendation), cursor.lastrowid))
+            if card_preview:
+                preview = f"card-{cursor.lastrowid}.jpg"
+                (self.media / preview).write_bytes(card_preview)
+                db.execute("UPDATE items SET card_preview=? WHERE id=?", (preview, cursor.lastrowid))
             if origin:
                 db.execute("UPDATE items SET origin=?,dhash=? WHERE id=?",
                            (json.dumps(origin), dhash, cursor.lastrowid))
@@ -391,9 +423,12 @@ class Library:
                 self._enqueue(db, [cursor.lastrowid], generate)
             return "added", cursor.lastrowid
 
-    def enqueue(self, ids, params, scenes=None, batch=None, blend=None, blend_name=""):
+    def enqueue(self, ids, params, scenes=None, batch=None, blend=None, blend_name="", *, recommended=False):
         with self.connect() as db:
             db.execute("BEGIN IMMEDIATE")
+            if recommended:
+                return [rid for iid in dict.fromkeys(ids)
+                        for rid in self._enqueue(db, [iid], self.recommended_params(db, iid, params), scenes, batch)]
             if blend:
                 layers = []
                 for layer in blend:
@@ -406,14 +441,14 @@ class Library:
                     params["blend_name"] = blend_name
             return self._enqueue(db, ids, params, scenes, batch)
 
-    def reroll(self, targets, params, count, start_seed=None):
+    def reroll(self, targets, params, count, start_seed=None, *, recommended=False):
         """One atomic submission. Each style gets the same ordered set of seeds."""
         ids = [item for item, _ in targets]
         if not 1 <= len(ids)*count <= 500:
             raise SelectionError("单次重抽最多 500 张")
         if len(set(ids)) != len(ids):
             raise SelectionError("画风不能重复")
-        if any((run is None) != (params is not None) for _, run in targets):
+        if (recommended and params is None) or any((run is None) != (params is not None) for _, run in targets):
             raise SelectionError("请选择统一参数或为每个画风指定一张成图")
         if start_seed is not None and start_seed + count > 2**53:
             raise SelectionError("连续种子超出范围，请调低起始种子")
@@ -427,7 +462,9 @@ class Library:
                 raise SelectionError("部分画风已加入队列，请重新选择")
 
             groups = []
-            if params is not None:
+            if recommended:
+                groups.extend(([iid], self.recommended_params(db, iid, params)) for iid in ids)
+            elif params is not None:
                 groups.append((ids, params))
             else:
                 for item, rid in targets:
@@ -587,9 +624,11 @@ class Library:
                 people[cid]["images"].append(dict(id=image, ref=role_media+file,
                     thumb=role_media+file.split(".")[0]+".thumb.jpg", source_name=name))
             items = {}
-            for row in db.execute("SELECT id,name,file,rating,cover,origin,display_name FROM items ORDER BY id DESC"):
+            for row in db.execute("SELECT id,name,file,rating,cover,origin,display_name,recommendation,card_preview FROM items ORDER BY id DESC"):
                 file = row["file"]
                 items[row["id"]] = dict(id=row["id"], **style_info(row), rating=row["rating"], cover=row["cover"],
+                    recommendation=json.loads(row["recommendation"]) if row["recommendation"] else None,
+                    card_preview=media + row["card_preview"] if row["card_preview"] else None,
                     ref=media + file, thumb=media + file.split(".")[0] + ".thumb.jpg", runs=[])
             for row in db.execute("""SELECT id,item,status,params,error,created,character_id,character_name,batch,scene,scene_index,elapsed,graph
                                      FROM runs ORDER BY id DESC"""):

@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <script src="/static/theme.js"></script>
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Style Discovery · 画风选片台 v1.6.0</title>
+  <title>Style Discovery · 画风选片台 v1.7.0</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="/static/style.css">
   <link rel="stylesheet" href="/static/characters.css">
@@ -15,6 +15,7 @@
   <link rel="stylesheet" href="/static/prompts.css">
   <link rel="stylesheet" href="/static/reroll.css">
   <link rel="stylesheet" href="/static/settings.css">
+  <link rel="stylesheet" href="/static/style-cards.css">
   <script defer src="/static/prompts.js"></script>
   <script defer src="/static/role-selection.js"></script>
   <script defer src="/static/characters.js"></script>
@@ -27,6 +28,7 @@
   <script defer src="/static/sources.js"></script>
   <script defer src="/static/scenes.js"></script>
   <script defer src="/static/settings.js"></script>
+  <script defer src="/static/style-cards.js"></script>
 </head>
 <body>
 <header>
@@ -163,6 +165,11 @@
       <span class="editFlow">工作流 <span data-icon="edit"></span></span>
     </button>
     <form id="defaults"></form>
+    <label class="row" id="batchModeLabel">批量参数<select id="batchMode">
+      <option value="common">统一使用生成设置</option>
+      <option value="recommended">使用画风推荐参数</option>
+      <option value="history">沿用各自成图</option>
+    </select></label>
     <div class="actions">
       <div class="row"><strong id="scope" aria-live="polite">请先勾选画风</strong><span class="spacer"></span><button class="textBtn" id="reset">恢复默认</button></div>
       <div id="batchScope"><span id="batchNote"></span><button id="pickNew" class="textBtn" hidden>勾选未生成</button></div>
@@ -207,6 +214,18 @@
         <div id="sourceLayers"></div>
         <button class="textBtn" id="repeatBlend">用原配方再次融合</button>
       </details>
+      <section id="styleRecipe">
+        <div class="row"><h2>画风推荐参数</h2><span class="spacer"></span>
+          <button id="shareStyle" class="tint" aria-haspopup="dialog">分享画风卡</button></div>
+        <small id="recipeHint"></small>
+        <div class="row recipeBtns">
+          <button class="textBtn" id="saveRecipe" title="保存下方的画风强度和工作流">保存当前参数</button>
+          <button class="textBtn" id="useRecipe" hidden>载入推荐</button>
+          <button class="textBtn" id="useExtras" hidden>载入附加参数</button>
+          <button class="textBtn" id="cardCover" hidden>查看卡面</button>
+          <button class="textBtn" id="clearRecipe" hidden>清除</button>
+        </div>
+      </section>
       <div class="row"><h2>重抽参数</h2><span class="spacer"></span><button class="textBtn" id="sceneOne">多场景复测</button><button class="textBtn" id="reuse">载入默认</button></div>
       <section id="blendEditor" hidden>
         <div class="row"><h2>画风融合</h2><span class="spacer"></span><button id="noBlend" class="textBtn">取消融合</button></div>
@@ -308,8 +327,9 @@
     <p id="rerollContext"></p>
     <div id="rollSource">
       <div class="rollChoices">
-        <button data-mode="history">沿用各自成图</button>
-        <button data-mode="common">统一使用生成设置</button>
+        <button data-mode="history">各自成图</button>
+        <button data-mode="recommended">画风推荐</button>
+        <button data-mode="common">统一设置</button>
       </div>
     </div>
     <p id="rollHint"></p>
@@ -517,6 +537,57 @@
       <button type="button" data-close>取消</button><button type="submit" class="primary">保存设置</button>
     </div>
   </form>
+</dialog>
+<dialog id="shareDialog" class="cardDialog" aria-labelledby="shareTitle">
+  <form id="shareForm">
+    <div class="row title"><h2 id="shareTitle">分享画风卡</h2><span class="spacer"></span>
+      <button type="button" class="iconBtn" data-close aria-label="关闭"><span data-icon="close"></span></button></div>
+    <div class="cardLayout">
+      <div class="cardHero"><canvas id="shareCanvas" aria-label="画风卡预览"></canvas></div>
+      <div class="cardFields">
+        <label>画风名称<input id="shareName" maxlength="80" required></label>
+        <div class="cardPair">
+          <label>分享者<input id="shareAuthor" maxlength="60" placeholder="选填"></label>
+          <label>标签<input id="shareTags" maxlength="160" placeholder="水彩、柔光"></label>
+        </div>
+        <label>卡面图片<select id="shareCover"></select></label>
+        <div class="cardPair">
+          <label>样式<select id="shareLook"><option value="display">展示版</option><option value="clean">纯净版</option></select></label>
+          <label>参数来源<select id="shareSource"><option value="current">当前重抽参数</option><option value="saved">画风推荐参数</option></select></label>
+        </div>
+        <small id="shareSummary"></small>
+        <div class="row shareChecks">
+          <label><input type="checkbox" id="sharePrompts">当前提示词</label>
+          <label><input type="checkbox" id="shareSeed">当前种子</label>
+          <label id="pixivOption"><input type="checkbox" id="sharePixiv">Pixiv 链接</label>
+        </div>
+        <small>两种样式都内嵌画风参考图和推荐参数。请确认有权分享图片，检查卡面和可选内容。不会附带角色原图、历史记录或权重文件。</small>
+      </div>
+    </div>
+    <div class="row cardFooter"><small id="shareStatus" role="status">请以原文件发送，避免压缩丢失数据。</small><span class="spacer"></span>
+      <button type="submit" class="primary" id="downloadCard">下载 PNG 画风卡</button></div>
+  </form>
+</dialog>
+<dialog id="importCard" class="cardDialog" aria-labelledby="importCardTitle">
+  <div class="row title"><h2 id="importCardTitle">导入画风卡</h2><span class="spacer"></span>
+    <button class="iconBtn" id="cancelCard" aria-label="跳过"><span data-icon="close"></span></button></div>
+  <div class="cardLayout">
+    <div class="cardHero"><img id="importCover" alt="画风卡封面"></div>
+    <div class="cardFields">
+      <div class="row cardHeading"><img id="importRef" alt="画风参考图"><div><h2 id="importName"></h2><small id="importBy"></small></div></div>
+      <small id="importSummary"></small>
+      <div id="dependencyReport" role="status"></div>
+      <details id="importMore"><summary>查看分享内容</summary><pre id="importDetails"></pre></details>
+      <div class="row shareChecks">
+        <label><input type="checkbox" id="keepLoras">LoRA</label>
+        <label><input type="checkbox" id="keepPrompts">提示词</label>
+        <label><input type="checkbox" id="keepSeed">种子</label>
+      </div>
+      <small>完整导入会保存推荐参数。缺失的文件可稍后补齐，不会下载权重、覆盖默认设置或自动生成。</small>
+    </div>
+  </div>
+  <div class="row cardFooter"><button id="skipCard" class="textBtn">跳过</button><span class="spacer"></span>
+    <button id="onlyRef">仅导入参考图</button><button id="fullCard" class="primary">完整导入</button></div>
 </dialog>
 </body>
 </html>

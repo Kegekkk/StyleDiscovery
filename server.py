@@ -26,6 +26,7 @@ from canvas import canvas
 from collection_service import Collector, Source
 from roles import SelectionError
 from preferences import Connection, RenderSettings, fetch_catalog, workflow_choices
+from style_cards import install_card_routes, is_card
 
 ROOT = Path(__file__).resolve().parent
 MAX_FILE = 32 * 1024 * 1024
@@ -85,6 +86,7 @@ class Batch(BaseModel):
 
 class Generate(Batch):
     params: Params
+    recommended: bool = False
 
 
 class RerollTarget(BaseModel):
@@ -93,6 +95,7 @@ class RerollTarget(BaseModel):
 
 
 class Reroll(BaseModel):
+    recommended: bool = False
     targets: list[RerollTarget] = Field(min_length=1, max_length=500)
     params: Params | None = None
     count: int = Field(ge=1, le=500, strict=True)
@@ -404,6 +407,7 @@ def create_app(data, comfy_url, open_url=None, port=8190):
 
 def install_routes(app, lib, other, collector, worker, comfy_url, collectors):
     discovery = Discovery(lib)
+    install_card_routes(app, lib, worker.comfy.client)
 
     @app.get("/api/workflow-options")
     def workflow_options():
@@ -468,7 +472,7 @@ def install_routes(app, lib, other, collector, worker, comfy_url, collectors):
             raise HTTPException(422, "至少启用一个场景，单次最多生成 500 张")
         batch = uuid4().hex
         try:
-            tasks = lib.enqueue(request.ids, request.params.snapshot(), scenes, batch)
+            tasks = lib.enqueue(request.ids, request.params.snapshot(), scenes, batch, recommended=request.recommended)
             return dict(queued=tasks, batch=batch)
         except (LookupError, sqlite3.IntegrityError):
             raise HTTPException(404, "未找到画风或角色")
@@ -483,6 +487,8 @@ def install_routes(app, lib, other, collector, worker, comfy_url, collectors):
                 content = file.file.read(MAX_FILE + 1)
                 if len(content) > MAX_FILE:
                     raise ValueError("文件超过 32 MB")
+                if is_card(content):
+                    raise ValueError("请在画风库中预览并确认导入画风卡")
                 key, iid = lib.add(name, content, character=character, attach_to=attach_to)
                 result[key].append(iid)
             except Exception as exc:
@@ -532,7 +538,7 @@ def install_routes(app, lib, other, collector, worker, comfy_url, collectors):
     @app.post("/api/generate")
     def generate(batch: Generate):
         try:
-            return dict(queued=lib.enqueue(batch.ids, batch.params.snapshot()))
+            return dict(queued=lib.enqueue(batch.ids, batch.params.snapshot(), recommended=batch.recommended))
         except LookupError as exc:
             raise HTTPException(404, str(exc))
         except sqlite3.IntegrityError:
@@ -543,7 +549,7 @@ def install_routes(app, lib, other, collector, worker, comfy_url, collectors):
         targets = [(target.id, target.run) for target in request.targets]
         params = request.params.snapshot() if request.params else None
         try:
-            queued, seeds = lib.reroll(targets, params, request.count, request.start_seed)
+            queued, seeds = lib.reroll(targets, params, request.count, request.start_seed, recommended=request.recommended)
             return dict(queued=queued, seeds=seeds)
         except LookupError as exc:
             raise HTTPException(404, str(exc))

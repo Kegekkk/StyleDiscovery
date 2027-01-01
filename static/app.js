@@ -5,7 +5,7 @@ const moss = location.pathname.startsWith('/moss/');
 const apiRoot = moss ? '/moss/api/' : '/api/';
 const workspaceName = moss ? 'Moss' : 'Anima';
 const otherName = moss ? 'Anima' : 'Moss';
-const pageTitle = label => 'Style Discovery · '+workspaceName+' '+label+' v1.6.0';
+const pageTitle = label => 'Style Discovery · '+workspaceName+' '+label+' v1.7.0';
 const paths = {
   person:'M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21a8 7 0 0 1 16 0',
   edit:'M4 20l1-5L17 3l4 4-12 12zM14 6l4 4',
@@ -218,10 +218,20 @@ function updateAction() {
   $('batchNote').textContent = role+' · '+(count>500?'单次最多 500 张':count?'仅生成已勾选的画风':
     remaining?'当前筛选可补 '+remaining+' 张':'未勾选时不会生成');
   $('pickNew').hidden = !remaining;
+  if (count && count<=500 && $('batchMode').value==='recommended') {
+    const n=state.items.filter(i=>selected.has(i.id)&&i.recommendation).length;
+    $('batchNote').textContent=role+' · 推荐 '+n+' 张，其余 '+(count-n)+' 张用统一设置';
+  }
+  let taskCount=count;
+  if (count && count<=500 && $('batchMode').value==='history') {
+    taskCount=[...selected].filter(id=>galleryRows.get(id)?.image).length;
+    $('batchNote').textContent='沿用 '+taskCount+' 张成图参数，使用当前种子，跳过 '+(count-taskCount)+' 张';
+  }
   $('pickNew').textContent = remaining>500?'勾选前 500 张':'勾选未生成';
   $('generate').disabled = !count || count>500 || sending || importing || offline;
   $('batchReroll').disabled = $('generate').disabled;
-  $('generate').querySelector('span').textContent = count ? '批量生成 · '+count+' 张' : '批量生成';
+  if (!taskCount) $('generate').disabled=true;
+  $('generate').querySelector('span').textContent = count ? '批量生成 · '+taskCount+' 张' : '批量生成';
   const blending = !$('blendEditor').hidden;
   const styles = $('layers').children.length+1, refs = selections.redraw.length;
   const excess = blending && styles+refs>8;
@@ -248,7 +258,10 @@ function updateAction() {
 async function generate(redraw) {
   if (sending) return;
   const params = readForm(redraw?'redraw':'defaults');
-  const ids = redraw ? [current] : [...selected];
+  const mode = redraw?'common':$('batchMode').value;
+  const targets=mode==='history'?[...selected].map(id=>({id,run:galleryRows.get(id)?.image?.id})).filter(t=>t.run):[];
+  if (mode==='history'&&!targets.length) return toast('所选画风没有当前组合的成图',true);
+  const ids = redraw ? [current] : mode==='history'?targets.map(t=>t.id):[...selected];
   const sourceRun = runId;
   if (!params || !ids.length || ids.length>500) return;
   if (!redraw && ids.length>=10) {
@@ -265,7 +278,8 @@ async function generate(redraw) {
     modal.showModal();
     await new Promise(resolve=>modal.addEventListener('close',resolve,{once:true}));
     if (modal.returnValue!=='submit') return;
-    if (sending || offline || ids.length!==selected.size || ids.some(id=>!selected.has(id)) ||
+    if (sending || offline || (mode!=='history'&&ids.length!==selected.size) || ids.some(id=>!selected.has(id)) ||
+        targets.some(t=>galleryRows.get(t.id)?.image?.id!==t.run) ||
         roleKey(refsOf(params))!==selectionKey('defaults')) return toast('选择或连接已变化，请重新检查后提交',true);
   }
   sending = true;
@@ -276,7 +290,8 @@ async function generate(redraw) {
     if (refsOf(params).length+layers.length+1>8)
       return toast('角色图与画风图合计最多 8 张，请减少参考图后再生成',true);
     const response = layers.length ? await post('blend',{id:current,params,layers,name:$('blendName').value.trim()})
-                                   : await post('generate',{ids,params});
+      : mode==='history'?await post('reroll',{targets,count:1,start_seed:params.seed})
+      : await post('generate',{ids,params,recommended:mode==='recommended'});
     if (!response) return;
     if (layers.length) {
       pendingBlend={rid:response.queued[0],source:ids[0]};
@@ -297,6 +312,7 @@ async function generate(redraw) {
   } finally { sending = false; updateAction(); }
 }
 $('generate').onclick = () => generate(false);
+$('batchMode').onchange = updateAction;
 $('pickNew').onclick = () => {
   if (selected.size) return;
   for (const item of candidates().slice(0,500)) selected.add(item.id);
@@ -355,7 +371,7 @@ function render() {
     const el = old.get(id) || document.createElement('article');
     old.delete(id);
     el.dataset.id = id;
-    const key = [activeRole,item.rating,item.cover,run?.id,run?.status,image?.id,otherResults,item.name].join('/');
+    const key = [activeRole,item.rating,item.cover,run?.id,run?.status,image?.id,otherResults,!!item.recommendation,item.name].join('/');
     if (el.dataset.key!==key) {
       el.dataset.key = key;
       const badge = galleryBadge(row);
@@ -363,12 +379,14 @@ function render() {
         badge==='failed' && image ? '上次生成失败' : statuses[badge];
       const title = escapeHTML(item.name);
       el.innerHTML = `
-        <button class="preview" title="${title}"><img loading="lazy" src="${escapeHTML(image?.thumb||image?.image||item.thumb)}" alt="${title}">
+        <button class="preview" title="${title}"><img loading="lazy" src="${escapeHTML(image?.thumb||image?.image||item.card_preview||item.thumb)}" alt="${title}">
+        ${!image&&item.card_preview?'<span class="coverTag">分享卡面</span>':''}
         ${image && image.id===item.cover?'<span class="coverTag">封面</span>':''}
         ${image?`<span class="roleBadge">${icon(activeRole?'person':'layers')}${escapeHTML(runName(image))}</span>`:''}
         ${badge==='done'?'':`<span class="badge ${badge}" title="${escapeHTML(run?.error || (otherResults?'详情中可查看其他组合的成图':''))}">${statusLabel}</span>`}</button>
         ${available.has(id)?'<input type="checkbox" aria-label="选择 '+title+'">':''}
         <div class="row styleTitle">
+          ${item.recommendation?'<span class="recipeMark" title="有画风推荐参数">✦</span>':''}
           <button class="name" title="${title}&#10;${escapeHTML(item.source_name)}">${title}</button>
           <button class="iconBtn rename" title="修改画风名称" aria-label="重命名 ${title}">${icon('edit')}</button>
         </div>
@@ -567,6 +585,7 @@ function showDetail(reset) {
     $('rates').innerHTML = ['reject','like','favorite'].map(r=>rateBtn(r,item.rating,true)).join('');
   }
   showHistory(item,run,latest,reset || newResult);
+  paintRecipe(item,run);
   if (reset) {
     const params=redrawParams(run)||formValues('defaults');
     loadForm('redraw',{...params,workflow_settings:run?.workflow_settings || params.workflow_settings});
@@ -679,14 +698,23 @@ async function importFiles(list,characters=false) {
   document.body.append($('upload'));
   $('upload').hidden = false;
   const errors = [];
-  let added=0, dup=0;
+  let added=0, dup=0, skipped=0;
   try {
     for (let i=0;i<files.length;i+=20) {
       $('upload').textContent = '正在导入 '+i+' / '+files.length;
       const data = new FormData();
       for (const f of files.slice(i,i+20)) {
         if (f.size>32*1024*1024) errors.push(f.name+' 超过 32 MB');
-        else data.append('files',f,f.name);
+        else if (/\.png$/i.test(f.name) && await isStyleCard(f)) {
+          if (characters) {errors.push(f.name+' · 请在画风库中导入画风卡');continue;}
+          $('upload').hidden=true;
+          try {
+            const result=await previewStyleCard(f);
+            if (!result) skipped++;
+            else {added+=result.added?.length||0;dup+=result.duplicates?.length||0;}
+          } catch(error) {errors.push(f.name+' · '+error.message);}
+          finally {$('upload').hidden=false;}
+        } else data.append('files',f,f.name);
       }
       if (!data.has('files')) continue;
       const result = await api(characters?'characters/import':'import',data);
@@ -701,7 +729,8 @@ async function importFiles(list,characters=false) {
     if (added && characters) {$('characterSearch').value='';showArchived=false;}
     if (added && !characters) {ranking=null;tab='all';$('status').value='';}
     await refresh();
-    const summary='已导入 '+added+' 张，跳过重复 '+dup+' 张'+(characters&&dup?'（含已归档角色）':'');
+    const summary='已导入 '+added+' 张，跳过重复 '+dup+' 张'+(characters&&dup?'（含已归档角色）':'')+
+      (skipped?'，取消 '+skipped+' 张':'');
     if (errors.length) {
       $('report').textContent = [summary,...errors].join('\n');
       $('errors').showModal();

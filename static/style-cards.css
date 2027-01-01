@@ -1,0 +1,43 @@
+#batchModeLabel{justify-content:space-between;margin-top:12px;color:var(--quiet);font-size:12px}
+#batchMode{height:32px;font-size:12px;padding:0 8px;max-width:76%}
+#rollSource .rollChoices{grid-template-columns:repeat(3,minmax(0,1fr))}
+#rollSource button{font-size:12px}
+.recipeMark{color:var(--purple);padding-right:3px}
+#styleRecipe{border-radius:12px;padding:10px 12px;background:var(--soft);margin:0 0 15px}
+#styleRecipe h2{font-size:14px}
+#shareStyle{padding:0 9px;height:30px;font-size:12px}
+#recipeHint{display:block;color:var(--quiet);margin:6px 0 4px;overflow-wrap:anywhere}
+.recipeBtns{flex-wrap:wrap;gap:0 12px}
+#clearRecipe{color:var(--quiet)}
+dialog.cardDialog{width:min(94vw,848px);overflow:hidden}
+.cardDialog[open],.cardDialog form{display:flex;flex-direction:column;max-height:92dvh;gap:0;min-height:0}
+.cardDialog .title,.cardFooter{flex:none}
+.cardLayout{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);overflow:auto;overscroll-behavior:contain}
+.cardHero{background:var(--well);display:grid;place-items:center;padding:22px}
+.cardHero canvas,.cardHero img{display:block;max-width:100%;max-height:min(60dvh,550px);border-radius:12px;box-shadow:0 8px 28px #15152529}
+.cardFields{display:flex;flex-direction:column;gap:13px;padding:20px 22px;min-width:0;overflow-wrap:anywhere}
+.cardFields label{color:var(--quiet);font-size:12px}
+.cardFields input:not([type=checkbox]),.cardFields select{display:block;width:100%;margin-top:4px;padding:0 10px;background:var(--field);height:36px;color:var(--ink);border:1px solid var(--line-strong);border-radius:8px;font-size:13px;text-overflow:ellipsis}
+.cardPair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.cardFields small,.cardFooter small{color:var(--quiet);font-size:12px}
+#shareSummary,#importSummary{color:var(--purple);background:var(--tint);border-radius:9px;padding:10px 12px}
+.shareChecks{gap:8px 16px;flex-wrap:wrap}
+.shareChecks label{display:inline-flex;align-items:center;gap:6px;color:var(--ink);cursor:pointer}
+.shareChecks input{width:15px;height:15px;margin:0;accent-color:var(--accent)}
+.cardFooter{border-top:1px solid var(--line);padding:14px 20px}
+.cardHeading img{width:62px;height:62px;object-fit:contain;background:var(--soft);border-radius:9px}
+.cardHeading h2{font-size:17px}
+#dependencyReport{font-size:13px;color:var(--online);white-space:pre-line}
+#dependencyReport.warning{color:var(--danger)}
+#importMore{font-size:13px}
+#importMore summary{cursor:pointer}
+#importDetails{max-height:175px;overflow:auto;white-space:pre-wrap;background:var(--soft);padding:10px;margin-bottom:0;font-size:12px}
+@media(max-width:680px){
+  .cardLayout{grid-template-columns:minmax(0,1fr)}
+  .cardHero{padding:14px}
+  .cardHero canvas,.cardHero img{max-height:32dvh}
+  .cardFields{gap:10px;padding:15px}
+  .cardFooter{padding:12px;flex-wrap:wrap}
+  .cardFooter button{padding:0 9px}
+  #shareStatus{flex:1}
+}

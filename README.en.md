@@ -29,6 +29,14 @@ With Python 3.11+, run `python -B agent_setup.py --install --json` from the proj
 | Anima | Install [SnapRef](https://github.com/ArcAnima/SnapRef) and download [Anima Base 1.0](https://huggingface.co/circlestone-labs/Anima/tree/main/split_files) plus the [v3 FP8 adapter](https://huggingface.co/0ppxnhximxr/snapref-v3/tree/main). |
 | Moss | Install the [Moss node](https://github.com/ArcAnima/SnapRef/tree/main/comfyui_nodes/snapref_moss) separately. Use [MOSS-Image Base BF16](https://huggingface.co/Comfy-Org/MOSS-Image/tree/main) and the [v4 FP32 adapter](https://huggingface.co/0ppxnhximxr/SnapRef-Moss-v4/tree/main). |
 
+## Share a style card
+
+Open a style, adjust the workflow and strength, and choose **保存当前参数** to save its recommendation. In batch mode, **使用画风推荐参数** combines those settings with your own prompts, seed and character references.
+
+Choose **分享画风卡** to export a PNG with a plain or labeled cover. Both variants embed the reference image. Only share images you have permission to redistribute. Prompts and seed are opt-in. Send the original file without recompression. Drop it into the matching gallery to review dependencies and import it. The other gallery can import the reference alone. No model weights or character reference files are bundled.
+
+![Style card export](docs/style-card.png)
+
 ## Choose models and sampling settings
 
 Open **工作流** in the generation panel. Refresh the ComfyUI list and choose a diffusion model, CLIP, VAE and SnapRef adapter. Use **显示全部底模** for custom filenames. The filter uses filenames and directories, so check architecture compatibility separately. Adjust width and height in multiples of 16, steps, CFG, sampler, scheduler, denoise and fidelity. Each workspace saves its own settings. Queued jobs retain their snapshots. A reroll in the detail view can override historical settings without changing workspace defaults.

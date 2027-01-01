@@ -193,3 +193,12 @@ test('non-file drags, empty drops and dialogs do not submit imports',()=>{
   window.ondrop(event());
   assert.equal(imports.length,0);
 });
+
+test('renamed style cards and stripped .sdcard.png files require preview, ordinary PNGs do not',async()=>{
+  const source=readFileSync(path.join(__dirname,'../static/style-cards.js'),'utf8');
+  const detect=vm.runInNewContext(source+'\n;isStyleCard',{$:()=>({})});
+  const file=(name,marker)=>Object.assign(new Blob([new Uint8Array(37),marker]),{name});
+  assert.equal(await detect(file('renamed.png','sdCa')),true);
+  assert.equal(await detect(file('sample.SDCARD.PNG','IDAT')),true);
+  assert.equal(await detect(file('ref.png','IDAT')),false);
+});

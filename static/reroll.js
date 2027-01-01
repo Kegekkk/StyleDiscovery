@@ -25,7 +25,8 @@ window.addEventListener('DOMContentLoaded',()=>{
       rejected:items.get(id)?.rating==='reject'}));
     const matches=entries.filter(e=>e.run);
     const name=roleLabel(selections[form]);
-    draft={detail,form,entries,matches,params,mode:matches.length?'history':'common'};
+    const recommended=!detail&&$('batchMode').value==='recommended';
+    draft={detail,form,entries,matches,params,mode:recommended?'recommended':matches.length?'history':'common'};
     $('rerollContext').textContent=[workspaceName,name,detail?openItem().name:'已勾选 '+ids.length+' 个画风'].join(' · ');
     source.hidden=detail;
     source.querySelector('[data-mode=history]').disabled=!matches.length;
@@ -55,6 +56,7 @@ window.addEventListener('DOMContentLoaded',()=>{
       button.setAttribute('aria-pressed',+button.dataset.n===n);
     $('rollHint').textContent=detail?'使用详情页当前的提示词、角色参考和强度。':
       historical?'分别沿用成图的模型、采样参数、提示词和角色参考，已固定的封面优先。':
+      mode==='recommended'?'使用各自的推荐工作流和画风强度，缺少推荐时用统一设置。共用当前角色和提示词。':
       (matches.length?'':'当前组合没有成图。')+'全部使用首页当前的提示词、角色参考和强度。';
     const seedText=sequential?(countOK && seedOK?'种子 '+first+(n>1?' 至 '+last:'')+'。':'请输入有效的起始种子。'):
       '自动生成新种子。';
@@ -81,7 +83,7 @@ window.addEventListener('DOMContentLoaded',()=>{
     $('rollNotice').classList.toggle('error',!!error);
     submit.textContent=sending?'提交中…':error?'确认加入队列':'确认重抽 '+total+' 张';
     submit.disabled=sending || !!error || !targets.length;
-    return {targets,count:n,params:historical?undefined:params,start_seed:sequential?first:undefined};
+    return {targets,count:n,params:historical?undefined:params,recommended:mode==='recommended',start_seed:sequential?first:undefined};
   }
 
   async function send() {

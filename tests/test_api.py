@@ -167,6 +167,77 @@ class TestStyleAPI(unittest.TestCase):
         self.assertEqual(params.pop("character_strength", 1), 1)
         self.assertEqual(params, expected)
 
+    def test_cards_preview_import_and_privacy(self):
+        a, = self.upload(png("navy"))["added"]
+        settings = self.state()["workflow_settings"]
+        recipe = dict(strength=0.6,workflow_settings=dict(settings,unet_name="local/blue.safetensors",
+            loras=[dict(lora_name="ink.safetensors",strength_model=0.8,strength_clip=0.0)]),
+            seed=0,positive="card prompt",negative="no")
+        path = f"/api/styles/{a}/card"
+        options = dict(name="黑白",author="Studio",recipe=recipe,pixiv_id="123456")
+        r = self.client.post(path,data={"manifest":json.dumps(options)},files={"cover":("a.png",png("red"))})
+        r.raise_for_status()
+        file = dict(file=("sample.png",r.content))
+        self.assertEqual(r.headers["content-type"],"image/png")
+        self.assertNotIn(b"local/",r.content)
+        self.assertEqual(Image.open(io.BytesIO(r.content)).getpixel((0,0)),(255,0,0))
+        self.assertTrue(self.upload(r.content)["errors"])
+        preview = self.client.post("/api/cards/preview",files=file).raise_for_status().json()
+        self.assertEqual(preview["card"]["recipe"]["workflow_settings"]["unet_name"],"Anima/blue.safetensors")
+        self.assertTrue(preview["issues"])
+        self.assertFalse(self.stub.prompts or self.stub.uploads)
+        self.assertEqual(self.client.post("/api/cards/import",files=file).json()["duplicates"],[a])
+        self.assertIsNone(self.state()["items"][0]["recommendation"])
+        self.assertEqual(self.client.post("/moss/api/cards/import",files=file).status_code,422)
+        self.assertEqual(self.client.post("/moss/api/cards/import?mode=reference",files=file).status_code,200)
+        other = self.client.get("/moss/api/state").json()["items"][0]
+        self.assertIsNone(other["recommendation"])
+        self.assertIsNone(other["card_preview"])
+        self.assertEqual(Image.open(io.BytesIO(self.client.get(other["ref"]).content)).getpixel((0,0)),(0,0,128))
+        self.post("rate",id=a,rating="reject")
+        self.post("delete",kind="style",ids=[a])
+        result = self.client.post("/api/cards/import?seed=true&loras=false",files=file).raise_for_status().json()
+        item = self.state()["items"][0]
+        self.assertEqual(result["added"],[item["id"]])
+        self.assertEqual(item["recommendation"]["seed"],0)
+        self.assertNotIn("positive",item["recommendation"])
+        self.assertEqual(item["recommendation"]["workflow_settings"]["loras"],[])
+        self.assertEqual(item["origin"]["id"],"123456")
+        self.assertEqual(item["runs"],[])
+        self.assertEqual(self.client.get(item["card_preview"]).status_code,200)
+        self.assertEqual(self.state()["workflow_settings"],settings)
+        self.post("rate",id=item["id"],rating="reject")
+        self.post("delete",kind="style",ids=[item["id"]])
+        self.assertEqual(self.client.get(item["card_preview"]).status_code,404)
+
+    def test_recommended_batch_and_reroll_snapshots(self):
+        a,b = self.upload(png("red"),png("green"))["added"]
+        cid, = self.upload(png("blue"),characters=True)["added"]
+        base = self.state()["workflow_settings"]
+        params = dict(PARAMS,character_id=cid)
+        path = f"styles/{a}/recommendation"
+        recipe = dict(strength=0.31,workflow_settings=dict(base,steps=11),seed=3,positive="card",negative="")
+        self.post(path,**recipe)
+        self.post("pause",paused=True)
+        self.post("generate",ids=[a,b],params=params,recommended=True)
+        self.post(path+"/clear")
+        self.post("pause",paused=False)
+        s = self.wait_for(lambda s:all(i["runs"][0]["status"]=="done" for i in s["items"]))
+        for item in s["items"]:
+            run = item["runs"][0]
+            self.assertEqual(run["params"]["seed"],params["seed"])
+            self.assertEqual(run["params"]["character_id"],cid)
+            self.assertEqual(run["params"]["positive"],params["positive"])
+            self.assertEqual(run["params"]["strength"],0.31 if item["id"]==a else params["strength"])
+            self.assertEqual(run["workflow_settings"]["steps"],11 if item["id"]==a else base["steps"])
+        self.post(path,**recipe)
+        self.post("reroll",targets=[dict(id=a),dict(id=b)],params=params,recommended=True,count=2,start_seed=16)
+        s = self.wait_for(lambda s:all(i["runs"][0]["status"]=="done" for i in s["items"]))
+        for item in s["items"]:
+            self.assertEqual([r["params"]["seed"] for r in item["runs"][:2]],[17,16])
+            self.assertEqual(item["runs"][0]["workflow_settings"]["steps"],11 if item["id"]==a else base["steps"])
+        self.assertEqual(s["workflow_settings"],base)
+
     def test_lora_stack_snapshot_and_canvas(self):
         for prefix in ("/api/", "/moss/api/"):
             def state():
