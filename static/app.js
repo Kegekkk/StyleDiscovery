@@ -5,7 +5,7 @@ const moss = location.pathname.startsWith('/moss/');
 const apiRoot = moss ? '/moss/api/' : '/api/';
 const workspaceName = moss ? 'Moss' : 'Anima';
 const otherName = moss ? 'Anima' : 'Moss';
-const pageTitle = label => 'Style Discovery · '+workspaceName+' '+label+' v1.2.0';
+const pageTitle = label => 'Style Discovery · '+workspaceName+' '+label+' v1.3.0';
 const paths = {
   person:'M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21a8 7 0 0 1 16 0',
   edit:'M4 20l1-5L17 3l4 4-12 12zM14 6l4 4',
@@ -80,7 +80,7 @@ async function api(path, data) {
     }
   }
   let response;
-  try { response = await fetch(apiRoot+path,options); }
+  try { response = await fetch((path.startsWith('connection')?'/api/':apiRoot)+path,options); }
   catch { throw Error('无法连接选片台，请检查本地服务。'); }
   const json = await response.json().catch(()=>({}));
   if (!response.ok) throw Error(typeof json.detail==='string' ? json.detail : '请求失败 ('+response.status+')');
@@ -114,8 +114,7 @@ async function refresh() {
     con.title = data.device || '打开 ComfyUI';
     con.classList.toggle('online', data.online);
     con.querySelector('b').textContent = data.online ? '已连接' : '离线';
-    $('model').textContent = [data.model,data.adapter].map(name => (name||'').split(/[\\/]/).pop().replace(/\.safetensors$/i,'')).join('  ·  ');
-    $('model').title = [data.model,data.adapter,data.device].join('\n');
+    paintWorkflow(data);
     const key = JSON.stringify(data.items);
     if (lastItems !== key || changedCharacters) {
       lastItems = key;
@@ -180,6 +179,7 @@ function initForm(id) {
   f.positive.oninput = () => f.positive.setCustomValidity('');
 }
 function loadForm(id,params) {
+  if (id==='redraw') setRedrawWorkflow(params.workflow_settings || state?.workflow_settings);
   $(id).promptCount = null;
   $(id).promptDrafts = {};
   const f = $(id).elements;
@@ -191,7 +191,7 @@ function loadForm(id,params) {
 function formValues(id) {
   const f = $(id).elements;
   return {positive:f.positive.value,negative:f.negative.value,seed:+f.seed.value,strength:+f.strength.value,
-    ...characterValues(id)};
+    workflow_settings:id==='redraw'?redrawWorkflow:state?.workflow_settings,...characterValues(id)};
 }
 function readForm(id) {
   const form = $(id), f = form.elements;
@@ -568,7 +568,7 @@ function showDetail(reset) {
   showHistory(item,run,latest,reset || newResult);
   if (reset) {
     const params=redrawParams(run)||formValues('defaults');
-    loadForm('redraw',params);
+    loadForm('redraw',{...params,workflow_settings:run?.workflow_settings || params.workflow_settings});
     editLayers(run && run.id===item.origin?.run ? [] : params.blend||[]);
     $('blendName').value=params.blend_name||'';
   }

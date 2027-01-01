@@ -25,6 +25,7 @@ from discovery import Discovery
 from canvas import canvas
 from collection_service import Collector, Source
 from roles import SelectionError
+from preferences import Connection, RenderSettings, fetch_catalog, workflow_choices
 
 ROOT = Path(__file__).resolve().parent
 MAX_FILE = 32 * 1024 * 1024
@@ -49,6 +50,7 @@ class PromptPair(BaseModel):
 
 
 class Params(PromptPair):
+    workflow_settings: RenderSettings | None = None
     seed: int = Field(ge=0, le=2**53 - 1, strict=True)
     strength: float = Field(ge=0, le=2, allow_inf_nan=False)
     character_id: int | None = Field(default=None, gt=0, le=2**53 - 1, strict=True)
@@ -59,11 +61,11 @@ class Params(PromptPair):
         if self.character_refs:
             if self.character_id:
                 raise SelectionError("请勿同时指定单图角色和角色参考列表")
-            return self.model_dump(exclude={"character_id", "character_strength"})
+            return self.model_dump(exclude={"character_id", "character_strength"}, exclude_none=True)
         fields = {"character_refs"}
         if not self.character_id:
             fields.update({"character_id", "character_strength"})
-        return self.model_dump(exclude=fields)
+        return self.model_dump(exclude=fields, exclude_none=True)
 
 
 class StyleEdit(BaseModel):
@@ -298,10 +300,14 @@ class Worker:
         self.end_execution()
 
 
-def create_app(data, comfy_url, open_url=None):
+def create_app(data, comfy_url, open_url=None, port=8190):
+    active = Connection(comfy_url=comfy_url, port=port)
+    comfy_url = active.comfy_url
     anima = Library(data, Workflow(ROOT / "workflow.json"))
     moss = Library(data / "moss", Workflow(ROOT / "workflow.moss.json"), prefix="/moss", characters=anima)
     worker = Worker([anima, moss], Comfy(comfy_url))
+    for library in worker.libraries:
+        library.prepare_endpoint(comfy_url)
     collectors = [Collector(anima, [moss.media.parent]), Collector(moss, [anima.media, data / "inbox"])]
 
     @asynccontextmanager
@@ -351,6 +357,41 @@ def create_app(data, comfy_url, open_url=None):
         err = exc.errors()[0]
         return JSONResponse({"detail": f"{err['loc'][-1]} · {err['msg']}"}, status_code=422)
 
+    # Both workspaces share the same service and the same startup configuration.
+    @app.get("/api/connection")
+    def connection():
+        saved = Connection.load(data) if (data / "connection.json").exists() else active
+        return dict(active=active, saved=saved)
+
+    @app.post("/api/connection/test")
+    def test_connection(config: Connection):
+        try:
+            config.check_port(active.port)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+        probe = Comfy(config.comfy_url)
+        try:
+            return dict(device=probe.device())
+        except (httpx.HTTPError, ValueError, AttributeError, TypeError) as exc:
+            raise HTTPException(502, "无法读取 ComfyUI 状态，请检查服务地址和端口") from exc
+        finally:
+            probe.client.close()
+
+    @app.post("/api/connection")
+    def save_connection(config: Connection):
+        try:
+            config.check_port(active.port)
+            if config.comfy_url != active.comfy_url and (
+                any(c.progress is not None for c in collectors) or any(lib.busy_count() for lib in worker.libraries)
+            ):
+                raise HTTPException(409, "请先结束采集并完成或取消两库中的任务，再切换 ComfyUI 地址")
+            config.save(data)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+        except OSError as exc:
+            raise HTTPException(500, "无法写入连接设置，请检查数据目录权限") from exc
+        return dict(restart=config != active, saved=config)
+
     for collector, other in zip(collectors, [moss, anima]):
         lib = collector.lib
         router = APIRouter(prefix=lib.prefix)
@@ -363,6 +404,18 @@ def create_app(data, comfy_url, open_url=None):
 
 def install_routes(app, lib, other, collector, worker, comfy_url, collectors):
     discovery = Discovery(lib)
+
+    @app.get("/api/workflow-options")
+    def workflow_options():
+        try:
+            return workflow_choices(lib.workflow.graph, fetch_catalog(worker.comfy.client))
+        except (httpx.HTTPError, ValueError, TypeError, KeyError, AttributeError) as exc:
+            raise HTTPException(502, "无法读取 ComfyUI 节点目录，请检查连接后刷新") from exc
+
+    @app.post("/api/workflow-settings")
+    def save_workflow(settings: RenderSettings):
+        lib.set_workflow(settings.model_dump())
+        return dict(ok=True)
 
     @app.get("/api/discover")
     def discover(target: int | None = None):
@@ -516,7 +569,9 @@ def install_routes(app, lib, other, collector, worker, comfy_url, collectors):
     @app.post("/api/defaults")
     def defaults(params: Params):
         try:
-            lib.setting("defaults", params.snapshot())
+            values = params.snapshot()
+            values.pop("workflow_settings", None)
+            lib.setting("defaults", values)
         except LookupError as exc:
             raise HTTPException(404, str(exc))
         return {"ok": True}
@@ -634,30 +689,39 @@ def lock_library(data):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--port", type=int, default=8190)
+    parser.add_argument("--port", type=int, help="Override the saved local port for this launch")
     parser.add_argument("--data", type=Path, default=ROOT / "data")
-    parser.add_argument("--comfy-url", default="http://127.0.0.1:8188")
+    parser.add_argument("--comfy-url", help="Override the saved ComfyUI URL for this launch")
     parser.add_argument("--open", action="store_true", help="Open the WebUI in the default browser")
     parser.add_argument("--stop", action="store_true", help="Stop the server for this data folder")
     args = parser.parse_args()
-    url = f"http://127.0.0.1:{args.port}/"
     stop_file = args.data / ".stop"
+    port_file = args.data / ".running-port"
     try:
         lock = lock_library(args.data)
     except (PermissionError, BlockingIOError):
         if args.stop:
             stop_file.touch()
         elif args.open:
-            webbrowser.open(url)
+            port = int(port_file.read_text()) if port_file.exists() else args.port or 8190
+            webbrowser.open(f"http://127.0.0.1:{port}/")
         else:
             raise SystemExit("This library is already in use.")
         return
     with lock:
         if args.stop:
             return
+        try:
+            saved = Connection.load(args.data)
+            config = Connection(port=args.port if args.port is not None else saved.port,
+                                comfy_url=args.comfy_url if args.comfy_url is not None else saved.comfy_url)
+            config.check_port(None)
+        except (OSError, ValueError) as exc:
+            parser.error(f"请检查 {args.data / 'connection.json'} 或启动参数。{exc}")
+        url = f"http://127.0.0.1:{config.port}/"
         stop_file.unlink(missing_ok=True)
-        app = create_app(args.data, args.comfy_url, url if args.open else None)
-        server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=args.port, access_log=False))
+        app = create_app(args.data, config.comfy_url, url if args.open else None, config.port)
+        server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=config.port, access_log=False))
 
         def watch_stop():
             while not server.should_exit:
@@ -667,7 +731,11 @@ def main():
                     break
 
         Thread(target=watch_stop, daemon=True).start()
-        server.run()
+        port_file.write_text(str(config.port))
+        try:
+            server.run()
+        finally:
+            port_file.unlink(missing_ok=True)
 
 
 if __name__ == "__main__":

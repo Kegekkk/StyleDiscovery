@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 
 import httpx
+from preferences import Connection, fetch_catalog, input_options
 
 ROOT = Path(__file__).resolve().parent
 TEMPLATES = {"anima": "workflow.json", "moss": "workflow.moss.json"}
@@ -25,10 +26,7 @@ def inspect_workflow(graph, catalog):
             if key not in node["inputs"]:
                 continue
             value = node["inputs"][key]
-            field = inputs.get(key, [])
-            options = field[0] if field else None
-            if isinstance(options, str) and options == "COMBO" and len(field) > 1:
-                options = field[1].get("options")
+            options = input_options(catalog[name], key)
             if not isinstance(options, list):
                 issues.append(f"{name}.{key} 无可用文件列表，请手动核对 {value}")
             elif value not in options:
@@ -47,17 +45,13 @@ def inspect_workflow(graph, catalog):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("workspace", choices=[*TEMPLATES, "all"], nargs="?", default="all")
-    parser.add_argument("--comfy-url", default="http://127.0.0.1:8188")
+    parser.add_argument("--comfy-url")
+    parser.add_argument("--data", type=Path, default=ROOT / "data")
     args = parser.parse_args()
     try:
-        base = args.comfy_url.rstrip("/")
-        with httpx.Client(timeout=30, trust_env=False) as client:
-            response = client.get(base.removesuffix("/api") + "/api/object_info")
-            if response.status_code == 404:
-                response = client.get(base + "/object_info")
-        catalog = response.raise_for_status().json()
-        if not isinstance(catalog, dict) or "KSampler" not in catalog:
-            raise ValueError("无法识别 ComfyUI 节点目录")
+        base = args.comfy_url or Connection.load(args.data).comfy_url
+        with httpx.Client(base_url=base.rstrip("/").removesuffix("/api"), timeout=30, trust_env=False) as client:
+            catalog = fetch_catalog(client)
     except (httpx.HTTPError, ValueError) as exc:
         print(f"无法读取 ComfyUI 节点，请检查地址及服务状态。{exc}")
         return 2

@@ -180,6 +180,7 @@ class Collector:
     def known(self, use_hash):
         with self.lib.connect() as db:
             defaults = json.loads(db.execute("SELECT value FROM settings WHERE key='defaults'").fetchone()[0])
+            defaults["workflow_settings"] = self.lib.current_workflow(db)
             rows = db.execute("SELECT file,dhash,origin,blend_digest FROM items").fetchall()
         contents, ids, hashes = set(), set(), []
         for file, fingerprint, origin, blend_digest in rows:

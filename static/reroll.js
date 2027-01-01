@@ -54,7 +54,7 @@ window.addEventListener('DOMContentLoaded',()=>{
     for (const button of $$('.rollCounts button'))
       button.setAttribute('aria-pressed',+button.dataset.n===n);
     $('rollHint').textContent=detail?'使用详情页当前的提示词、角色参考和强度。':
-      historical?'分别沿用画廊展示图的提示词、角色参考和强度，已固定的封面优先。':
+      historical?'分别沿用成图的模型、采样参数、提示词和角色参考，已固定的封面优先。':
       (matches.length?'':'当前组合没有成图。')+'全部使用首页当前的提示词、角色参考和强度。';
     const seedText=sequential?(countOK && seedOK?'种子 '+first+(n>1?' 至 '+last:'')+'。':'请输入有效的起始种子。'):
       '自动生成新种子。';

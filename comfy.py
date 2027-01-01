@@ -189,6 +189,8 @@ class Comfy:
 
     def device(self):
         stats = self.client.get("/system_stats", timeout=4).raise_for_status().json()
+        if not isinstance(stats, dict) or not isinstance(stats.get("devices"), list):
+            raise ValueError("无效的 ComfyUI 状态")
         gpu = (stats.get("devices") or [{}])[0]
         return gpu.get("name", "ComfyUI").split(" : ")[0].removeprefix("cuda:0 ")
 

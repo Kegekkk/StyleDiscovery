@@ -5,6 +5,9 @@ __pycache__/
 *.log
 .smoke*/
 data-*/
+connection.json
+.running-port
+.connection-*.tmp
 *.sqlite*
 *.db
 *.db-*
@@ -35,5 +38,7 @@ Thumbs.db
 *.[wW][eE][bB][pP]
 *.gif
 !/docs/preview.png
+!/docs/main.png
+!/docs/workflow.png
 !/docs/demo.gif
 !/docs/social.png

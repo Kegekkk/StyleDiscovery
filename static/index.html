@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <script src="/static/theme.js"></script>
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Style Discovery · 画风选片台 v1.2.0</title>
+  <title>Style Discovery · 画风选片台 v1.3.0</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="/static/style.css">
   <link rel="stylesheet" href="/static/characters.css">
@@ -14,6 +14,7 @@
   <link rel="stylesheet" href="/static/workspace.css">
   <link rel="stylesheet" href="/static/prompts.css">
   <link rel="stylesheet" href="/static/reroll.css">
+  <link rel="stylesheet" href="/static/settings.css">
   <script defer src="/static/prompts.js"></script>
   <script defer src="/static/role-selection.js"></script>
   <script defer src="/static/characters.js"></script>
@@ -24,6 +25,7 @@
   <script defer src="/static/discovery.js"></script>
   <script defer src="/static/sources.js"></script>
   <script defer src="/static/scenes.js"></script>
+  <script defer src="/static/settings.js"></script>
 </head>
 <body>
 <header>
@@ -41,6 +43,9 @@
   </div>
   <div class="spacer"></div>
   <a id="connection" target="_blank" rel="noopener"><i></i><span>ComfyUI</span><b>连接中</b><span data-icon="external"></span></a>
+  <button id="connectionBtn" class="iconBtn" aria-label="连接设置" title="连接设置 · ComfyUI 地址与本地端口" aria-haspopup="dialog">
+    <svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M10 2h4l.6 2.4 2 .9 2.1-1.2 2.2 2.2-1.2 2.1.9 2L23 11v3l-2.4.6-.9 2 1.2 2.1-2.2 2.2-2.1-1.2-2 .9L14 23h-4l-.6-2.4-2-.9-2.1 1.2-2.2-2.2 1.2-2.1-.9-2L1 14v-3l2.4-.6.9-2-1.2-2.1 2.2-2.2 2.1 1.2 2-.9Z"/></svg>
+  </button>
   <button id="themeBtn" class="iconBtn" type="button" aria-label="切换主题"></button>
   <button id="sourcesBtn" type="button">素材采集</button>
   <button id="queueBtn"><span data-icon="queue"></span>队列 <b id="qCount">0</b></button>
@@ -152,7 +157,10 @@
       <span class="spacer"></span>
       <button id="save" class="textBtn" title="保存当前角色、种子、强度和对应人数的提示词">存为默认</button>
     </div>
-    <div id="modelInfo"><span data-icon="layers"></span><span id="model"></span></div>
+    <button id="modelInfo" aria-haspopup="dialog" aria-label="模型与工作流">
+      <span data-icon="layers"></span><span class="modelText"><strong id="model"></strong><small id="modelSummary"></small></span>
+      <span class="editFlow">工作流 <span data-icon="edit"></span></span>
+    </button>
     <form id="defaults"></form>
     <div class="actions">
       <div class="row"><strong id="scope" aria-live="polite">请先勾选画风</strong><span class="spacer"></span><button class="textBtn" id="reset">恢复默认</button></div>
@@ -204,6 +212,7 @@
         <input id="blendName" type="text" maxlength="80" placeholder="新画风名称（留空自动命名）" aria-label="新画风名称">
         <small id="blendHint"></small><small id="blendCount" role="status"></small><div id="layers"></div>
       </section>
+      <button id="detailFlow" aria-haspopup="dialog" aria-label="重抽工作流"><span data-icon="layers"></span><span id="detailFlowText"></span><span data-icon="edit"></span></button>
       <form id="redraw"></form>
       <div class="generateActions" id="redrawActions">
         <button class="primary large" id="reroll"><span data-icon="refresh"></span><span>重抽</span></button>
@@ -430,6 +439,68 @@
     <div class="row promptFooter">
       <small id="promptStatus" role="status"></small>
       <button type="submit" class="primary" id="promptSave">保存本组</button>
+    </div>
+  </form>
+</dialog>
+<dialog id="flowDialog" class="prefs" aria-labelledby="flowTitle">
+  <form id="flowForm">
+    <div class="row prefsHead">
+      <h2 id="flowTitle">模型与工作流</h2><span id="flowWorkspace"></span><span class="spacer"></span>
+      <button type="button" data-close class="iconBtn" aria-label="关闭"><span data-icon="close"></span></button>
+    </div>
+    <section class="prefsBody">
+      <div class="row prefsSection"><h3>模型文件</h3><span class="spacer"></span>
+        <button type="button" id="refreshModels" class="textBtn"><span data-icon="refresh"></span>刷新列表</button>
+      </div>
+      <div class="flowGrid">
+        <label class="span2"><span class="row">底模 · UNET <span class="spacer"></span>
+          <span id="modelCount"></span></span><select name="unet_name" aria-label="底模" required></select></label>
+        <label class="span2 flowAll"><input type="checkbox" id="allModels">显示全部底模，包含自定义名称</label>
+        <label>文本编码器 · CLIP<select name="clip_name" required></select></label>
+        <label>VAE<select name="vae_name" required></select></label>
+        <label>SnapRef 适配器<select name="adapter" required></select></label>
+        <label>保真度 · Fidelity<input type="number" name="fidelity" min="0" max="1" step="any" required></label>
+      </div>
+      <small id="catalogStatus" role="status"></small>
+      <div class="row prefsSection"><h3>尺寸与采样</h3><span class="spacer"></span>
+        <button type="button" class="textBtn" id="swapDimensions">宽高互换</button>
+      </div>
+      <div class="flowGrid">
+        <label>宽度 · px<input type="number" name="width" min="64" max="8192" step="16" required></label>
+        <label>高度 · px<input type="number" name="height" min="64" max="8192" step="16" required></label>
+        <label>采样器 · Sampler<select name="sampler_name" required></select></label>
+        <label>调度器 · Scheduler<select name="scheduler" required></select></label>
+        <div class="span2 flowNumbers">
+          <label>步数 · Steps<input type="number" name="steps" min="1" max="1000" step="1" required></label>
+          <label>引导 · CFG<input type="number" name="cfg" min="0" max="100" step="any" required></label>
+          <label>降噪 · Denoise<input type="number" name="denoise" min="0" max="1" step="any" required></label>
+        </div>
+      </div>
+      <small id="flowScope"></small>
+    </section>
+    <div class="row prefsFoot">
+      <button type="button" id="flowReset" class="textBtn">恢复模板</button><span class="spacer"></span>
+      <button type="button" data-close>取消</button><button type="submit" class="primary" id="flowSave">保存工作流</button>
+    </div>
+  </form>
+</dialog>
+<dialog id="connectionDialog" class="prefs" aria-labelledby="connectionTitle">
+  <form id="connectionForm">
+    <div class="row prefsHead"><h2 id="connectionTitle">连接设置</h2><span class="spacer"></span>
+      <button type="button" class="iconBtn" data-close aria-label="关闭"><span data-icon="close"></span></button>
+    </div>
+    <section class="prefsBody">
+      <label>ComfyUI 地址<input type="text" name="comfy_url" placeholder="http://127.0.0.1:8188" autocomplete="off" spellcheck="false" required></label>
+      <small>生成时会上传参考图。请只填写可信服务地址。</small>
+      <label>选片台本地端口<input type="number" name="port" min="1" max="65535" step="1" required></label>
+      <small id="portPreview"></small>
+      <div id="currentConnection"></div>
+      <div class="row"><button type="button" id="probeConnection">测试连接</button><small id="probeStatus" role="status"></small></div>
+      <small>两库共用。保存后请用 Stop.cmd 停止选片台，再用 Start.cmd 打开新地址。命令行参数优先。</small>
+    </section>
+    <div class="row prefsFoot">
+      <button type="button" id="connectionReset" class="textBtn">恢复默认</button><span class="spacer"></span>
+      <button type="button" data-close>取消</button><button type="submit" class="primary">保存设置</button>
     </div>
   </form>
 </dialog>

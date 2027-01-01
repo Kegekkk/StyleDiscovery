@@ -22,6 +22,45 @@ class SharedLibraryTests(unittest.TestCase):
     def upgrade(self):
         return Library(self.root / "moss", self.moss_flow, "/moss", characters=self.anima)
 
+    def test_endpoint_change_invalidates_both_image_caches(self):
+        moss = self.upgrade()
+        a = self.anima
+        for lib in (a,moss):
+            lib.prepare_endpoint("http://localhost:8188")
+            lib.add("style.png",png("blue"))
+        _, cid = a.add("character.png",png("red"),character=True)
+        a.add("alternate.png",png("gold"),character=True,attach_to=cid)
+        for lib, tables in ((a,("items","characters","character_images")), (moss,("items",))):
+            with lib.connect() as db:
+                for table in tables:
+                    db.execute(f"UPDATE {table} SET remote='old.png'")
+            lib.prepare_endpoint("http://localhost:8188")
+            with lib.connect() as db:
+                for table in tables:
+                    self.assertEqual(db.execute(f"SELECT remote FROM {table}").fetchone()[0],"old.png")
+            lib.prepare_endpoint("http://localhost:8189")
+            with lib.connect() as db:
+                for table in tables:
+                    self.assertIsNone(db.execute(f"SELECT remote FROM {table}").fetchone()[0])
+
+    def test_moss_workflow_keeps_graph_structure(self):
+        import json
+        moss = self.upgrade()
+        _, iid = moss.add("test.png",png("red"))
+        custom = dict(moss.template_settings,unet_name="MOSS-Image/new.safetensors",
+                      clip_name="new-clip.safetensors",vae_name="new-vae.safetensors",steps=18)
+        moss.set_workflow(custom)
+        moss.enqueue([iid],moss.workflow.defaults)
+        moss.set_workflow(moss.template_settings)
+        with moss.connect() as db:
+            graph = json.loads(db.execute("SELECT graph FROM runs").fetchone()[0])
+        self.assertEqual(graph["9"]["inputs"]["model"],["13",0])
+        self.assertEqual(graph["2"]["inputs"]["type"],"moss_image")
+        self.assertEqual(graph["1"]["inputs"]["unet_name"],custom["unet_name"])
+        self.assertEqual(graph["9"]["inputs"]["steps"],18)
+        self.assertEqual(moss.state()["workflow_settings"],moss.template_settings)
+        self.assertEqual(self.anima.state()["workflow_settings"],self.anima.template_settings)
+
     def test_prompt_migration_preserves_custom_fields_and_history(self):
         import json
         _, cid = self.anima.add("A.png", png("red"), character=True)

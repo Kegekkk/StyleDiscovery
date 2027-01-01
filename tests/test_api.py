@@ -47,6 +47,17 @@ class ComfyStub(BaseHTTPRequestHandler):
         path = urlsplit(self.path).path
         if path == "/system_stats":
             self.respond({"system": {}, "devices": [{"name": "Fake GPU", "vram_total": 12 << 30}]})
+        elif path == "/api/object_info":
+            def node(**fields):
+                return {"input": {"required": {key: [values] for key, values in fields.items()}}}
+            self.respond({
+                "UNETLoader": node(unet_name=["Anima/blue.safetensors", "MOSS-Image/green.safetensors"]),
+                "CLIPLoader": node(clip_name=["clip.safetensors"]),
+                "VAELoader": node(vae_name=["vae.safetensors"]),
+                "KSampler": node(sampler_name=["euler", "heun"], scheduler=["simple", "normal"]),
+                "SnapRefSimple": node(adapter=["v3.safetensors"]),
+                "SnapRefMoss": node(adapter=["v4.safetensors"]),
+            })
         elif path == "/queue":
             queue = {"queue_running": [], "queue_pending": []}
             if self.server.phase:
@@ -150,6 +161,68 @@ class TestStyleAPI(unittest.TestCase):
         self.assertIsNone(params.pop("character_id", None))
         self.assertEqual(params.pop("character_strength", 1), 1)
         self.assertEqual(params, expected)
+
+    def test_workflow_selection_and_queue_snapshot(self):
+        original = self.state()["workflow_settings"]
+        moss = self.client.get("/moss/api/state").json()["workflow_settings"]
+        options = self.client.get("/api/workflow-options").raise_for_status().json()["options"]
+        self.assertEqual(options["sampler_name"], ["euler", "heun"])
+        self.assertEqual(options["adapter"], ["v3.safetensors"])
+        self.assertEqual(self.client.get("/moss/api/workflow-options").json()["options"]["adapter"],
+                         ["v4.safetensors"])
+        custom = original | {k: v[0] for k, v in options.items()}
+        custom.update(width=1024, height=768, steps=16, cfg=3.5, fidelity=0.75,
+                      sampler_name="heun", scheduler="normal", denoise=0.65)
+        for bad in (dict(width=1031), dict(steps=0), dict(vae_name="../bad"), dict(cfg=1000),
+                    dict(denoise=1.1), dict(sampler_name=""), dict(graph={})):
+            self.assertEqual(self.client.post("/api/workflow-settings",json=custom | bad).status_code,422)
+        self.assertEqual(self.state()["workflow_settings"], original)
+        self.post("workflow-settings", **custom)
+        self.stop_app(self.proc)
+        self.start_app()
+        self.assertEqual(self.state()["workflow_settings"], custom)
+        self.assertEqual(self.client.get("/moss/api/state").json()["workflow_settings"], moss)
+        iid, = self.upload(png("cyan"))["added"]
+        self.post("pause", paused=True)
+        rid, = self.post("generate", ids=[iid],params=PARAMS)["queued"]
+        self.post("workflow-settings", **original)
+        self.post("pause", paused=False)
+        s = self.wait_for(lambda s:s["items"][0]["runs"][0]["status"]=="done")
+        self.assertEqual(s["items"][0]["runs"][0]["workflow_settings"],custom)
+        graph = self.client.get(f"/api/workflow/{rid}").json()
+        for key, node in (("unet_name","1"), ("clip_name","2"), ("vae_name","3"),
+                          ("width","7"), ("height","7"), ("adapter","8"), ("fidelity","8"),
+                          ("steps","9"), ("cfg","9"), ("sampler_name","9"), ("scheduler","9"), ("denoise","9")):
+            self.assertEqual(graph[node]["inputs"][key],custom[key])
+        self.post("reroll",targets=[dict(id=iid,run=rid)],count=1)
+        self.wait_for(lambda s:s["items"][0]["runs"][0]["status"]=="done")
+        self.assertEqual(self.stub.prompts[-1]["9"]["inputs"]["steps"],16)
+        override = dict(custom, steps=35)
+        self.post("generate",ids=[iid],params=dict(PARAMS,workflow_settings=override))
+        self.wait_for(lambda s:s["items"][0]["runs"][0]["status"]=="done")
+        self.assertEqual(self.stub.prompts[-1]["9"]["inputs"]["steps"],35)
+        self.assertEqual(self.state()["workflow_settings"],original)
+        self.assertEqual(self.client.get(f"/api/workflow/{rid}").json(),graph)
+
+    def test_connection_settings(self):
+        active = self.client.get("/api/connection").json()["active"]
+        self.assertEqual(self.post("connection/test", **active)["device"],"Fake GPU")
+        for bad in (dict(port=0), dict(port=65536),dict(port=self.stub.server_port),
+                    dict(comfy_url="file:///test"),dict(comfy_url="https://u:p@example.org/")):
+            self.assertEqual(self.client.post("/api/connection", json=active | bad).status_code,422)
+        with socket.socket() as sock:
+            sock.bind(("127.0.0.1", 0))
+            port = sock.getsockname()[1]
+            self.assertEqual(self.client.post("/api/connection",json=dict(active,port=port)).status_code,422)
+        saved = dict(active,port=port)
+        self.assertTrue(self.post("connection",**saved)["restart"])
+        self.assertEqual(self.client.get("/api/connection").json(),dict(active=active,saved=saved))
+        self.assertEqual(json.loads((self.data/"connection.json").read_text()),saved)
+        self.post("pause",paused=True)
+        self.post("generate",ids=self.upload(png("blue"))["added"],params=PARAMS)
+        blocked = dict(saved,comfy_url="localhost:8188")
+        self.assertEqual(self.client.post("/api/connection",json=blocked).status_code,409)
+        self.assertEqual(self.client.get("/api/connection").json()["saved"],saved)
 
     def test_batch_and_reroll(self):
         ids = self.upload(png("red"), png("blue"))["added"]

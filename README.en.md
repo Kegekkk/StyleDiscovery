@@ -6,7 +6,7 @@
 
 Compare reference styles in ComfyUI while keeping the prompt, seed and strength fixed. Rate the results, reroll your favorites across multiple scenes, and export the exact workflow for a previous image. The interface is in Chinese.
 
-![Moss comparison view showing a reference painting, generated tram scene and saved settings](docs/preview.png)
+![Style Discovery gallery with two styles selected and workflow settings on the right](docs/main.png)
 
 Anima and MOSS-Image have separate galleries and generation settings. They share a character library and one serial GPU queue. Combine up to seven styles with character references, with a maximum of eight images per job.
 
@@ -23,7 +23,21 @@ Anima and MOSS-Image have separate galleries and generation settings. They share
 | Anima | Install [SnapRef](https://github.com/ArcAnima/SnapRef) and download [Anima Base 1.0](https://huggingface.co/circlestone-labs/Anima/tree/main/split_files) plus the [v3 FP8 adapter](https://huggingface.co/0ppxnhximxr/snapref-v3/tree/main). |
 | Moss | Install the [Moss node](https://github.com/ArcAnima/SnapRef/tree/main/comfyui_nodes/snapref_moss) separately. Use [MOSS-Image Base BF16](https://huggingface.co/Comfy-Org/MOSS-Image/tree/main) and the [v4 FP32 adapter](https://huggingface.co/0ppxnhximxr/SnapRef-Moss-v4/tree/main). |
 
-Match your [model directories](docs/setup.md#默认目录) to the templates or edit nodes 1, 2, 3 and 8 to use the relative names reported by ComfyUI. On other operating systems, check the path separators in the Moss template. Windows, Python 3.11, ComfyUI 0.50.0 and an RTX 4070 Ti with 12 GB were used for single-reference testing. Minimum VRAM has not been established.
+## Choose models and sampling settings
+
+Open **工作流** in the generation panel. Refresh the ComfyUI list and choose a diffusion model, CLIP, VAE and SnapRef adapter. Use **显示全部底模** for custom filenames. The filter uses filenames and directories, so check architecture compatibility separately. Adjust width and height in multiples of 16, steps, CFG, sampler, scheduler, denoise and fidelity. Each workspace saves its own settings. Queued jobs retain their snapshots. A reroll in the detail view can override historical settings without changing workspace defaults.
+
+![Model selectors and sampling controls](docs/workflow.png)
+
+The gear next to ComfyUI opens connection settings. Test the server URL and local port, save, then run **Stop.cmd** and **Start.cmd**. Both workspaces share this connection. Command-line flags override saved settings for one launch.
+
+## Character references and bulk import
+
+In **角色库**, importing files creates one character per file. Open a portrait and use **添加参考图** for more views of the same character. Choose references in the generation panel, adjust each weight, and compare several styles with the same seed. Multi-character mode uses one image per person. Anima supports two people and Moss supports up to seven, with eight total reference images including styles.
+
+Open **素材采集** to scan a local folder or publicly accessible, all-ages Pixiv illustration rankings where permitted. Filter by dimensions, tags and artist, set limits, and preview with **预扫描** before importing with **立即入库**. Optional daily scans require the local server to stay running. Automatic generation uses saved defaults for newly imported items only.
+
+![Moss reference comparison](docs/preview.png)
 
 ## Data and licensing
 

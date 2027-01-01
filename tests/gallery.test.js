@@ -119,3 +119,13 @@ test('batch count and seed preview stay exact at the largest supported integer',
   assert.equal(limits(1,2,max-1).seedOK,true);
   assert.equal(limits(1,1,max).seedOK,true);
 });
+
+test('filter base models by filename or folder without hiding custom names in the source',()=>{
+  const source=readFileSync(path.join(__dirname,'../static/settings.js'),'utf8');
+  const filter=vm.runInNewContext(source+'\n;modelsForWorkspace',{window:{addEventListener(){}}});
+  const names=['anima-base.safetensors','ANIMA\\custom.safetensors','MOSS-Image/custom.safetensors',
+    'my-moss.safetensors','animatediff.safetensors','custom.safetensors'];
+  assert.deepEqual(filter(names,false),names.slice(0,2));
+  assert.deepEqual(filter(names,true),names.slice(2,4));
+  assert.equal(names.length,6);
+});

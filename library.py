@@ -13,6 +13,7 @@ from uuid import uuid4
 
 from PIL import Image, ImageOps
 import prompt_defaults
+from preferences import configure_graph, read_widgets
 from roles import SelectionError, references, check_selection, clear_references
 
 OLD_MOSS_PROMPT = "A single adult woman sitting beside a sunlit cafe window, holding a porcelain teacup. She looks at the viewer with a gentle smile. A small vase of blue flowers stands beside her. Waist-up portrait, warm afternoon light, softly shaded background."
@@ -75,6 +76,7 @@ class Library:
         self.media.mkdir(parents=True, exist_ok=True)
         self.path = root / "library.sqlite3"
         self.workflow = workflow
+        self.template_settings = read_widgets(workflow.graph)
         self.prompt_examples = prompt_defaults.examples(workflow)
         self.revision = uuid4().hex
         self.import_lock = Lock()
@@ -127,7 +129,7 @@ class Library:
                                     self._save_blend(db, rid, sha256(image.read_bytes()).hexdigest())
             db.executemany("INSERT OR IGNORE INTO settings VALUES (?,?)",
                            [("defaults", json.dumps(workflow.defaults)), ("paused", "false"),
-                            ("scenes", json.dumps(SCENES))])
+                            ("scenes", json.dumps(SCENES)), ("workflow_settings", "{}")])
             if characters and db.execute("SELECT 1 FROM main.sqlite_master WHERE type='table' AND name='characters'").fetchone():
                 self._merge_roles(db)
             if prefix == "/moss" and not db.execute("PRAGMA user_version").fetchone()[0]:
@@ -191,6 +193,26 @@ class Library:
                 self.revision = uuid4().hex
         finally:
             db.close()
+
+    def current_workflow(self, db):
+        row = db.execute("SELECT value FROM settings WHERE key='workflow_settings'").fetchone()
+        return self.template_settings | json.loads(row[0])
+
+    def set_workflow(self, settings):
+        # Unchanged fields continue to follow future template updates.
+        self.setting("workflow_settings", {k: v for k, v in settings.items() if self.template_settings[k] != v})
+
+    def prepare_endpoint(self, url):
+        # An upload path belongs to one ComfyUI instance, including character images.
+        with self.connect() as db:
+            previous = db.execute("SELECT value FROM settings WHERE key='upload_endpoint'").fetchone()
+            if previous and json.loads(previous[0]) == url:
+                return
+            db.execute("UPDATE items SET remote=NULL WHERE remote IS NOT NULL")
+            if self.roles is self:
+                db.execute("UPDATE characters SET remote=NULL WHERE remote IS NOT NULL")
+                db.execute("UPDATE character_images SET remote=NULL WHERE remote IS NOT NULL")
+            db.execute("INSERT OR REPLACE INTO settings VALUES ('upload_endpoint',?)", (json.dumps(url),))
 
     def setting(self, key, value):
         with self.connect() as db:
@@ -408,11 +430,12 @@ class Library:
                 groups.append((ids, params))
             else:
                 for item, rid in targets:
-                    row = db.execute("""SELECT params, character_id FROM runs
+                    row = db.execute("""SELECT params, character_id, graph FROM runs
                                       WHERE id=? AND item=? AND status='done'""", (rid, item)).fetchone()
                     if not row:
                         raise LookupError(f"画风 #{item} 的成图不可用，请重新选择")
                     config = json.loads(row["params"])
+                    config["workflow_settings"] = read_widgets(json.loads(row["graph"]), self.template_settings)
                     if references(config) and row["character_id"] is None:
                         raise SelectionError(f"画风 #{item} 的历史角色已删除，请重新选择")
                     # A saved blend is now a style of its own. Use its image,
@@ -443,7 +466,9 @@ class Library:
         name = " + ".join(names.values()) or None
         if len(names)==1 and len(roles)>1:
             name += f" · {len(roles)} 图"
-        graph = json.dumps(self.workflow.graph)
+        params = params.copy()
+        settings = params.pop("workflow_settings", None) or self.current_workflow(db)
+        graph = json.dumps(configure_graph(self.workflow.graph, settings))
         if scenes:
             variants = [(dict(params, positive=s["positive"], seed=s["seed"]), s["name"], i)
                         for i, s in enumerate(scenes)]
@@ -541,6 +566,9 @@ class Library:
         with self.connect() as db:
             db.execute("BEGIN")
             state = {k: json.loads(v) for k, v in db.execute("SELECT key,value FROM settings")}
+            state.pop("upload_endpoint", None)
+            state["template_settings"] = self.template_settings
+            settings = state["workflow_settings"] = self.template_settings | state["workflow_settings"]
             state["prompt_examples"] = self.prompt_examples
             state["characters"] = [
                 dict(id=cid, name=name, source_name=source_name or name, archived=bool(archived), ref=role_media + file,
@@ -562,9 +590,12 @@ class Library:
                 file = row["file"]
                 items[row["id"]] = dict(id=row["id"], **style_info(row), rating=row["rating"], cover=row["cover"],
                     ref=media + file, thumb=media + file.split(".")[0] + ".thumb.jpg", runs=[])
-            for row in db.execute("""SELECT id,item,status,params,error,created,character_id,character_name,batch,scene,scene_index,elapsed
+            for row in db.execute("""SELECT id,item,status,params,error,created,character_id,character_name,batch,scene,scene_index,elapsed,graph
                                      FROM runs ORDER BY id DESC"""):
                 run = dict(row)
+                graph = run.pop("graph")
+                if run["status"] == "done":
+                    run["workflow_settings"] = read_widgets(json.loads(graph), self.template_settings)
                 rid = run["id"]
                 done = run["status"] == "done"
                 run.update(params=json.loads(run["params"]), created=run["created"].replace(" ", "T") + "Z",
@@ -580,4 +611,4 @@ class Library:
                 items[run.pop("item")]["runs"].append(run)
             state["reports"] = [dict(json.loads(report), id=rid) for rid, report in
                                 db.execute("SELECT id,report FROM scans ORDER BY id DESC LIMIT 10")]
-            return dict(state, items=list(items.values()), model=self.workflow.model, adapter=self.workflow.adapter)
+            return dict(state, items=list(items.values()), model=settings["unet_name"], adapter=settings["adapter"])

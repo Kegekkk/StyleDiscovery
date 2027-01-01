@@ -1,0 +1,48 @@
+#connection{margin-right:0}
+#connectionBtn .icon{width:19px;height:19px}
+#modelInfo,#detailFlow{width:100%;border:1px solid transparent;white-space:normal;text-align:left;justify-content:flex-start;gap:9px;height:auto}
+#modelInfo{margin:11px 0 14px;padding:10px;background:var(--soft)}
+#modelInfo .modelText,#detailFlowText{overflow:hidden;min-width:0;flex:1}
+#modelInfo strong,#modelSummary,#detailFlowText{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#modelInfo strong{font-size:12px;color:var(--ink)}
+#modelSummary{font-size:11px;margin-top:2px}
+#modelInfo .editFlow{display:inline-flex;align-items:center;gap:4px;flex:none;color:var(--purple);font-weight:600}
+.editFlow .icon,#detailFlow .icon{width:14px;height:14px}
+#detailFlow{margin:8px 0;padding:7px 9px;background:var(--soft);font-size:12px;color:var(--purple)}
+dialog.prefs{width:min(94vw,636px);overflow:hidden}
+#connectionDialog{width:min(94vw,478px)}
+.prefs form{max-height:min(91dvh,860px);grid-template-rows:auto minmax(0,1fr) auto;gap:0}
+.prefsHead,.prefsFoot{padding:13px 22px}
+.prefsHead{border-bottom:1px solid var(--line)}
+.prefsFoot{border-top:1px solid var(--line);padding-block:16px}
+.prefsHead .iconBtn{margin-right:-8px}
+#flowWorkspace{background:var(--tint);color:var(--purple);border-radius:6px;font-size:12px;font-weight:600;padding:3px 9px}
+.prefsBody{padding:18px 22px;overflow:auto;overscroll-behavior:contain}
+.prefsSection{margin-bottom:11px}
+.prefsSection h3{font-size:14px;margin:0}
+.prefsSection:not(:first-child){border-top:1px solid var(--line);margin-top:17px;padding-top:12px}
+.flowGrid,.flowNumbers{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 16px}
+.flowGrid .span2{grid-column:1/-1}
+.flowNumbers{grid-template-columns:repeat(3,minmax(0,1fr))}
+.prefs label{min-width:0;color:var(--quiet);font-size:12px}
+.prefs select,.prefs input:not([type=checkbox]){width:100%;height:36px;background:var(--field);border-color:var(--line-strong);font-size:13px;padding:6px 9px;color:var(--ink);margin-top:5px;text-overflow:ellipsis}
+#modelCount{font-weight:400;color:var(--purple)}
+.flowGrid .flowAll{display:flex;align-items:center;gap:6px;cursor:pointer;margin-top:-5px;font-weight:400}
+.flowAll input{margin:0;accent-color:var(--accent)}
+.prefsBody>small{display:block;margin-top:11px}
+.prefs .warning{color:var(--danger)}
+#connectionForm label+small{margin:6px 0 18px}
+#currentConnection{padding:10px 12px;background:var(--soft);border-radius:9px;font-size:12px;margin-bottom:16px;overflow-wrap:anywhere}
+#probeStatus{overflow-wrap:anywhere}
+@media(max-width:1060px){header{gap:6px}#connection b,#connection .icon{display:none}}
+@media(max-width:540px){
+  .prefsHead,.prefsFoot,.prefsBody{padding:12px 14px}
+  .prefsFoot{gap:7px;flex-wrap:wrap}
+  .prefsFoot button{padding-inline:9px}
+  .flowGrid,.flowNumbers{gap:11px 9px}
+  .flowGrid label:has(select[name=clip_name]),.flowGrid label:has(select[name=vae_name]){grid-column:1/-1}
+  #connectionBtn{width:30px}
+  #connection{display:none}
+  .flowNumbers label{font-size:11px}
+}
+@media(max-width:375px){#themeBtn{width:28px}header{padding-inline:8px;gap:3px}}
