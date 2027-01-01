@@ -5,13 +5,14 @@ const moss = location.pathname.startsWith('/moss/');
 const apiRoot = moss ? '/moss/api/' : '/api/';
 const workspaceName = moss ? 'Moss' : 'Anima';
 const otherName = moss ? 'Anima' : 'Moss';
-const pageTitle = label => 'Style Discovery · '+workspaceName+' '+label+' v1.7.0';
+const pageTitle = label => 'Style Discovery · '+workspaceName+' '+label+' v1.7.1';
 const paths = {
   person:'M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21a8 7 0 0 1 16 0',
   edit:'M4 20l1-5L17 3l4 4-12 12zM14 6l4 4',
   plus:'M12 5v14M5 12h14',
   folder:'M3 19V5h7l2 3h9v11z',
   external:'M6 18 18 6M7 6h11v11',
+  link:'M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7',
   queue:'M3 6h18M3 12h10M3 18h9m5-6 5 3.5-5 3.5z',
   keyboard:'M2 5h20v14H2zM5 9h.1m3.4 0h.1m3.4 0h.1m3.4 0h.1m3.4 0h.1M5 12h.1m3.4 0h.1m3.4 0h.1m3.4 0h.1m3.4 0h.1M8 15h8',
   grid:'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',

@@ -35,6 +35,8 @@ Open a style, adjust the workflow and strength, and choose **保存当前参数*
 
 Choose **分享画风卡** to export a PNG with a plain or labeled cover. Both variants embed the reference image. Only share images you have permission to redistribute. Prompts and seed are opt-in. Send the original file without recompression. Drop it into the matching gallery to review dependencies and import it. The other gallery can import the reference alone. No model weights or character reference files are bundled.
 
+For Discord attachments and other CORS-enabled HTTPS direct links, choose **链接导入** and paste the full URL or Markdown link. Click **预览画风卡** to review it before importing. If the link expires, copy a fresh one. If the site blocks access or redirects, download the original PNG and drop it into the gallery.
+
 ![Style card export](docs/style-card.png)
 
 ## Choose models and sampling settings

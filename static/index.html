@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <script src="/static/theme.js"></script>
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Style Discovery · 画风选片台 v1.7.0</title>
+  <title>Style Discovery · 画风选片台 v1.7.1</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="/static/style.css">
   <link rel="stylesheet" href="/static/characters.css">
@@ -29,6 +29,7 @@
   <script defer src="/static/scenes.js"></script>
   <script defer src="/static/settings.js"></script>
   <script defer src="/static/style-cards.js"></script>
+  <script defer src="/static/card-link.js"></script>
 </head>
 <body>
 <header>
@@ -62,6 +63,7 @@
       <span class="spacer"></span>
       <button id="jump" title="生成设置" aria-label="生成设置"><span data-icon="tune"></span></button>
       <div id="importBtns" class="row" hidden>
+        <button data-card-link title="从链接导入画风卡" aria-label="从链接导入画风卡" aria-haspopup="dialog"><span data-icon="link"></span><span class="wide">链接导入</span></button>
         <button data-pick="folder" title="导入文件夹" aria-label="导入文件夹"><span data-icon="folder"></span><span class="wide">导入文件夹</span></button>
         <button class="tint" data-pick="files" title="导入画风参考图" aria-label="导入画风"><span data-icon="plus"></span><span class="styleImport">导入画风</span></button>
       </div>
@@ -147,6 +149,7 @@
       <div class="row">
         <button class="primary" data-pick="files"><span data-icon="plus"></span>导入画风</button>
         <button data-pick="folder"><span data-icon="folder"></span>导入文件夹</button>
+        <button data-card-link aria-haspopup="dialog"><span data-icon="link"></span>链接导入</button>
       </div>
       <small>PNG、JPG、WebP · 单张最多 32 MB</small>
     </section>
@@ -566,6 +569,20 @@
     </div>
     <div class="row cardFooter"><small id="shareStatus" role="status">请以原文件发送，避免压缩丢失数据。</small><span class="spacer"></span>
       <button type="submit" class="primary" id="downloadCard">下载 PNG 画风卡</button></div>
+  </form>
+</dialog>
+<dialog id="cardLinkDialog" aria-labelledby="cardLinkTitle">
+  <form id="cardLinkForm" autocomplete="off">
+    <div class="row title"><h2 id="cardLinkTitle"><span data-icon="link"></span>从链接导入画风卡</h2>
+      <span class="spacer"></span><button type="button" data-close class="iconBtn" aria-label="关闭"><span data-icon="close"></span></button></div>
+    <div class="linkBody">
+      <label for="cardLinkURL">画风卡链接</label>
+      <textarea id="cardLinkURL" rows="3" maxlength="16384" required autofocus spellcheck="false" autocapitalize="off" placeholder="粘贴 Discord 附件或其他 HTTPS 原图链接" aria-describedby="linkHelp"></textarea>
+      <small id="linkHelp">支持 PNG 直链和 Markdown 链接，最大 32 MB。请使用可信来源，预览确认后才会入库。</small>
+      <p id="linkStatus" role="status"></p>
+    </div>
+    <div class="row cardFooter"><span class="spacer"></span><button type="button" data-close>取消</button>
+      <button type="submit" id="readCardLink" class="primary">预览画风卡</button></div>
   </form>
 </dialog>
 <dialog id="importCard" class="cardDialog" aria-labelledby="importCardTitle">

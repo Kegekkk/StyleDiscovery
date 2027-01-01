@@ -1,4 +1,4 @@
-# Style Discovery · 使用手册 v1.7.0
+# Style Discovery · 使用手册 v1.7.1
 
 [返回首页](../README.md) · [安装与排错](setup.md) · [第三方许可](../THIRD_PARTY.md)
 
@@ -52,6 +52,14 @@ Moss 的 `workflow_settings` 可传入 `"pixel_decoder": {"pid_name":"MOSS-Image
 ![分享画风卡面板](style-card.png)
 
 画风卡使用私有 PNG 辅助块 `sdCa`（版本 1），可用普通图片查看器查看。卡内只接受受限的设置字段，不执行第三方工作流。接口沿用各库前缀，`POST /api/styles/{id}/recommendation` 保存，追加 `/clear` 清除。生成或重抽时将 `recommended` 设为 true 并提供统一 `params` 即可按画风读取。导出 `POST /api/styles/{id}/card` 使用表单字段 `manifest` 和可选的 `cover`。预览和导入分别为 `POST /api/cards/preview` 与 `POST /api/cards/import`，均使用表单文件字段 `file`。
+
+### 从链接导入画风卡
+
+1. 在 Discord 复制原始 PNG 附件的链接，保留问号后的完整签名参数。也支持其他允许跨域读取的 HTTPS 文件直链。不要使用消息地址、网页链接或经过转码的缩略图。
+2. 在 Anima 或 Moss 画风库点「链接导入」，粘贴网址、Markdown 链接或尖括号包裹的链接。也可以在画风库非输入区域按 Ctrl + V 粘贴 PNG 链接，打开导入窗口。此时还不会访问链接。
+3. 核对域名后点「预览画风卡」。浏览器直接读取原文件，不携带登录凭据，不跟随跳转。原链接不会写入图库，也不会作为附件名传给本地服务。文件上限 32 MB，下载超时 45 秒。确认预览后再选择「完整导入」或「仅导入参考图」。
+
+签名过期时请从原消息重新复制。若站点需要登录、禁止跨域读取或链接指向跳转页，请手动下载原始画风卡再拖入。普通 PNG 和丢失卡片数据的图片不会通过链接自动入库。
 
 ## 批量重抽
 

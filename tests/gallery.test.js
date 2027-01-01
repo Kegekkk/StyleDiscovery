@@ -202,3 +202,59 @@ test('renamed style cards and stripped .sdcard.png files require preview, ordina
   assert.equal(await detect(file('sample.SDCARD.PNG','IDAT')),true);
   assert.equal(await detect(file('ref.png','IDAT')),false);
 });
+
+function cardLinks(fetch) {
+  const source=['style-cards.js','card-link.js'].map(file=>
+    readFileSync(path.join(__dirname,'../static',file),'utf8')).join('\n');
+  return vm.runInNewContext(source+'\n;({cardLinkURL,downloadStyleCard})',{
+    $:()=>({}),window:{addEventListener(){}},URL,File,fetch
+  });
+}
+
+test('gallery links preserve signed query strings and accept Markdown and Discord formatting',()=>{
+  const {cardLinkURL}=cardLinks();
+  const url='https://cdn.discordapp.com/attachments/123/456/x.png?ex=abc&is=123&hm=a%2Bb%3D&';
+  for (const input of [url,'  <'+url+'>  ','['+url+']('+url.replaceAll('&','\\&')+')',
+                      '![preview]('+url+')',url+'#part']) {
+    assert.equal(cardLinkURL(input).href,url);
+  }
+  for(const input of ['javascript:void(0)','file:///photo.png','data:image/png,a','http://example.com/a.png',
+                      'https://a:b@example.org/x','https://example.org/a\nb']) {
+    assert.throws(()=>cardLinkURL(input));
+  }
+});
+
+test('a link downloads once without credentials and does not pass the URL on as a filename',async()=>{
+  const header=new Uint8Array(41);
+  header.set([137,80,78,71,13,10,26,10]);
+  header.set([115,100,67,97],37);
+  const signal=new AbortController().signal;
+  let requests=0;
+  const {downloadStyleCard}=cardLinks((url,options)=>{
+    requests++;
+    assert.equal(options.credentials,'omit');
+    assert.equal(options.referrerPolicy,'no-referrer');
+    assert.equal(options.redirect,'error');
+    assert.equal(options.signal,signal);
+    return new Response(header);
+  });
+  const result=await downloadStyleCard(new URL('https://example.org/random.png?private=1'),signal,()=>{});
+  assert.equal(requests,1);
+  assert.equal(result.name,'画风卡.png');
+  assert.equal(result.size,41);
+});
+
+test('link import rejects expired links, web pages, ordinary PNGs and oversized streams',async()=>{
+  const mb=new Uint8Array(1024*1024);
+  let chunks=0;
+  const stream={getReader:()=>({read:()=>({done:++chunks>33,value:mb})})};
+  for(const [response,reason] of [
+    [new Response(null,{status:403}),/过期/],
+    [new Response('<html>',{headers:{'content-type':'text/html'}}),/网页/],
+    [new Response(new Uint8Array([137,80,78,71,13,10,26,10])),/未找到画风卡/],
+    [new Response(null,{headers:{'Content-Length':String(32*1024*1024+1)}}),/32 MB/],
+    [{ok:true,headers:new Headers(),body:stream},/32 MB/]
+  ]) {
+    await assert.rejects(cardLinks(()=>response).downloadStyleCard('https://example.org/demo',null,()=>{}),reason);
+  }
+});

@@ -1,4 +1,13 @@
 #batchModeLabel{justify-content:space-between;margin-top:12px;color:var(--quiet);font-size:12px}
+#drop .row{flex-wrap:wrap;justify-content:center}
+#cardLinkForm{display:block}
+.linkBody{padding:18px 20px;display:grid;gap:8px}
+.linkBody label{font-weight:600;font-size:13px}
+#cardLinkURL{width:100%;font:inherit;resize:vertical;min-height:86px;max-height:35dvh;overflow-wrap:anywhere}
+#linkStatus{font-size:13px;color:var(--purple);overflow-wrap:anywhere}
+#linkStatus:empty{display:none}
+#linkStatus.error{color:var(--danger)}
+@media(max-width:1150px){#importBtns [data-card-link] .wide{display:none}}
 #batchMode{height:32px;font-size:12px;padding:0 8px;max-width:76%}
 #rollSource .rollChoices{grid-template-columns:repeat(3,minmax(0,1fr))}
 #rollSource button{font-size:12px}
