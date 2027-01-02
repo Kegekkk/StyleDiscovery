@@ -10,6 +10,12 @@ Compare reference styles in ComfyUI while keeping the prompt, seed and strength 
 
 Anima and MOSS-Image have separate galleries and generation settings. They share a character library and one serial GPU queue. Combine up to seven styles with character references, with a maximum of eight images per job.
 
+## Choose styles on the ComfyUI canvas
+
+The optional [ComfyUI-StyleDiscovery node](ComfyUI-StyleDiscovery/) lets you preview both galleries, switch styles and load saved blends. It reads the local library in read-only mode and works while the Style Discovery server is stopped.
+
+[Download the source](https://github.com/Kegekkk/StyleDiscovery/archive/refs/heads/main.zip) and copy only the `ComfyUI-StyleDiscovery` subfolder into `ComfyUI/custom_nodes/`. In the copied folder, duplicate `config.example.json` as `config.json` and set `data_dir` to your Style Discovery `data` directory. Restart ComfyUI, refresh the browser and search for **Style Discovery**. Applying references to a model also requires the matching SnapRef nodes and weights.
+
 ## Install with a local agent
 
 > Install and start the latest release of https://github.com/Kegekkk/StyleDiscovery using AGENTS.md. Reuse my ComfyUI installation and models. Configure one available workspace, ask before downloading large weights, verify the installation and give me the local URL.

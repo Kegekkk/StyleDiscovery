@@ -17,6 +17,12 @@
 - **组合参考**　两个模型共用角色库，支持同一角色多图、多人参考和 2 至 7 张画风融合。角色图与画风图合计最多 8 张。
 - **继续创作**　导出 API JSON、带占位符的模板或可编辑画布。两库共用一个串行生成队列。
 
+## 在 ComfyUI 画布中选画风
+
+安装可选的 [ComfyUI-StyleDiscovery 节点](ComfyUI-StyleDiscovery/)，就能在画布里预览 Anima 和 Moss 两个库、切换单张画风或载入融合配方。节点只读访问本地图库，使用时无需启动选片台。
+
+[下载仓库源码](https://github.com/Kegekkk/StyleDiscovery/archive/refs/heads/main.zip) 后，只将其中的 `ComfyUI-StyleDiscovery` 子文件夹复制到 `ComfyUI/custom_nodes/`，再按[安装说明](ComfyUI-StyleDiscovery/README.md#首次安装)配置自己的 `data` 目录。
+
 ## 让本机 AI 助手安装
 
 把下面这段话发给能联网、读写本机文件和运行终端的 Agent。
